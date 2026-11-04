@@ -59,9 +59,18 @@ export interface DailyQuery {
   tz: string;
 }
 
+export type PushPlatform = 'ios' | 'android';
+
+export interface PushTokenRegistration {
+  token: string;
+  platform: PushPlatform;
+}
+
 export interface Api {
   getHealth(): Promise<HealthResponse>;
   getCameras(): Promise<Camera[]>;
   getEvents(query?: EventsQuery): Promise<EventRecord[]>;
   getDailyStats(query: DailyQuery): Promise<DailyStats>;
+  registerPushToken(body: PushTokenRegistration): Promise<void>;
+  deletePushToken(token: string): Promise<void>;
 }

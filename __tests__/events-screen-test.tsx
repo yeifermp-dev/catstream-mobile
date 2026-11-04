@@ -62,4 +62,9 @@ describe('EventsScreen', () => {
     expect(screen.getByText('Drinking')).toBeTruthy();
     expect(calls).toBeGreaterThanOrEqual(2);
   });
+
+  it('shows the event id from a notification', async () => {
+    await render(<EventsScreen api={createFixtureApi()} focus={{ eventId: 'evt-9', cameraId: 'cam1' }} />);
+    expect(await screen.findByText('Notification evt-9')).toBeTruthy();
+  });
 });

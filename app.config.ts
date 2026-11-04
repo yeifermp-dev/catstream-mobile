@@ -13,8 +13,19 @@ const config: ExpoConfig = {
   extra: {
     apiBaseUrl,
     useFixtures: process.env.EXPO_PUBLIC_USE_FIXTURES === 'true',
+    eas: {
+      projectId: process.env.EXPO_PUBLIC_EAS_PROJECT_ID?.trim() ?? '',
+    },
   },
-  plugins: ['expo-router', 'expo-status-bar', 'expo-video'],
+  plugins: [
+    'expo-router',
+    'expo-status-bar',
+    'expo-video',
+    'expo-dev-client',
+    'expo-secure-store',
+    'expo-web-browser',
+    'expo-notifications',
+  ],
   ios: {
     supportsTablet: true,
     bundleIdentifier: 'com.example.catstream',

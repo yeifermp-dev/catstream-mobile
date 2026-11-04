@@ -33,6 +33,10 @@ yarn-error.*
 # local env files
 .env*.local
 
+# Push credentials. Upload these with EAS, do not commit them.
+google-services.json
+GoogleService-Info.plist
+
 # typescript
 *.tsbuildinfo
 
