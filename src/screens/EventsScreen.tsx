@@ -22,7 +22,13 @@ type EventsPayload = {
   cameras: Camera[];
 };
 
-export function EventsScreen({ api }: { api?: Api }) {
+export function EventsScreen({
+  api,
+  focus,
+}: {
+  api?: Api;
+  focus?: { eventId?: string; cameraId?: string };
+}) {
   const client = useMemo(() => api ?? getApi(), [api]);
   const load = useCallback(async (): Promise<EventsPayload> => {
     const [events, cameras] = await Promise.all([
@@ -41,8 +47,12 @@ export function EventsScreen({ api }: { api?: Api }) {
         loading={resource.loading}
         onRetry={resource.refresh}
       >
+        {focus?.eventId ? (
+          <Text style={styles.focus}>Notification {focus.eventId}</Text>
+        ) : null}
         <FlatList
           testID="events-list"
+          style={styles.list}
           data={resource.data?.events ?? []}
           keyExtractor={(item) => item.id}
           refreshControl={
@@ -91,6 +101,15 @@ const styles = StyleSheet.create({
     paddingBottom: 28,
     gap: 8,
     flexGrow: 1,
+  },
+  focus: {
+    color: colors.muted,
+    fontSize: 13,
+    paddingHorizontal: space.screen,
+    paddingBottom: 8,
+  },
+  list: {
+    flex: 1,
   },
   empty: {
     color: colors.muted,

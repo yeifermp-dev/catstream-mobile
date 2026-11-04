@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 import { Tabs } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
+import { NotificationBridge } from '../notifications/NotificationBridge';
 import { colors } from '../theme';
 
 export default function RootLayout() {
@@ -16,6 +17,7 @@ export default function RootLayout() {
   return (
     <>
       <StatusBar style="light" />
+      <NotificationBridge />
       <Tabs
         screenOptions={{
           headerShown: false,
@@ -39,6 +41,7 @@ export default function RootLayout() {
         <Tabs.Screen name="index" options={{ title: 'Cameras' }} />
         <Tabs.Screen name="events" options={{ title: 'Events' }} />
         <Tabs.Screen name="today" options={{ title: 'Today' }} />
+        <Tabs.Screen name="settings" options={{ title: 'Settings' }} />
       </Tabs>
     </>
   );

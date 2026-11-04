@@ -113,5 +113,7 @@ export function createFixtureApi(): Api {
         cats: fixtureDailyStats.cats,
       };
     },
+    async registerPushToken() {},
+    async deletePushToken() {},
   };
 }
