@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+  workflow_dispatch:
 
 jobs:
   check:
@@ -31,3 +32,35 @@ jobs:
 
       - name: Test
         run: npm test -- --ci --watchAll=false
+
+  deploy:
+    name: Deploy web
+    needs: check
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: [self-hosted, linux]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Export web
+        env:
+          EXPO_PUBLIC_USE_FIXTURES: "false"
+          EXPO_PUBLIC_API_BASE_URL: ""
+        run: |
+          if [ -n "$EXPO_PUBLIC_API_BASE_URL" ]; then
+            echo "EXPO_PUBLIC_API_BASE_URL must be empty for the same-origin export." >&2
+            exit 1
+          fi
+          npx expo export --platform web
+
+      - name: Publish
+        run: rsync -a --delete dist/ /opt/catstream-web/
