@@ -3,7 +3,7 @@ import { Platform, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimens
 
 import { getApi } from '../api/client';
 import { getConfiguredApiBaseUrl, readPageOrigin } from '../api/config';
-import { formatWhen } from '../api/format';
+import { formatCameraKind, formatWhen } from '../api/format';
 import type { Api, Camera, HealthResponse } from '../api/types';
 import { resolveVideoUrl, VideoUrlError } from '../api/url';
 import { CameraPlayer } from '../components/CameraPlayer';
@@ -29,7 +29,7 @@ export function CamerasScreen({ api }: { api?: Api }) {
   const sideBySide = width >= 760;
 
   return (
-    <Screen title="Cameras" subtitle="Food and water">
+    <Screen title="Cameras" subtitle="Live views">
       <ResourceBody
         data={resource.data}
         error={resource.error}
@@ -67,6 +67,13 @@ export function CamerasScreen({ api }: { api?: Api }) {
   );
 }
 
+function cameraAccent(kind: string): string {
+  if (kind === 'food') return colors.food;
+  if (kind === 'water') return colors.water;
+  if (kind === 'room') return colors.room;
+  return colors.muted;
+}
+
 function healthLabel(health: HealthResponse): string {
   if (health.status === 'ok' && health.database === 'ok') return 'Connected';
   if (health.database === 'error') return 'Degraded · database error';
@@ -78,11 +85,11 @@ function CameraCard({ camera, wide }: { camera: Camera; wide: boolean }) {
 
   return (
     <View style={[styles.card, wide && styles.cardWide]}>
-      <View style={[styles.accent, { backgroundColor: camera.kind === 'food' ? colors.food : colors.water }]} />
+      <View style={[styles.accent, { backgroundColor: cameraAccent(camera.kind) }]} />
       <View style={styles.cardBody}>
         <View style={styles.titleRow}>
           <View style={styles.titleCopy}>
-            <Text style={styles.kind}>{camera.kind === 'food' ? 'Food' : 'Water'}</Text>
+            <Text style={styles.kind}>{formatCameraKind(camera.kind)}</Text>
             <Text style={styles.name}>{camera.name}</Text>
           </View>
           <StatusBadge status={camera.status} />

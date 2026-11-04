@@ -62,4 +62,12 @@ describe('EventsScreen', () => {
     expect(screen.getByText('Drinking')).toBeTruthy();
     expect(calls).toBeGreaterThanOrEqual(2);
   });
+
+  it('shows presence for the room camera instead of a meal', async () => {
+    await render(<EventsScreen api={createFixtureApi()} />);
+
+    expect(await screen.findByText('Presence')).toBeTruthy();
+    expect(screen.getByText('Room view')).toBeTruthy();
+    expect(screen.queryByText('Present')).toBeNull();
+  });
 });

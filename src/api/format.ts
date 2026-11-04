@@ -3,10 +3,20 @@ import type { Activity } from './types';
 const ACTIVITY_LABELS: Record<Activity, string> = {
   eating: 'Eating',
   drinking: 'Drinking',
-  present: 'Present',
+  present: 'Presence',
   human: 'Human',
   empty: 'Empty',
 };
+
+const CAMERA_KIND_LABELS: Record<string, string> = {
+  food: 'Food',
+  water: 'Water',
+  room: 'Room',
+};
+
+export function formatCameraKind(kind: string): string {
+  return CAMERA_KIND_LABELS[kind] ?? 'Camera';
+}
 
 export function formatActivity(activity: string): string {
   if (activity in ACTIVITY_LABELS) {

@@ -1,4 +1,4 @@
-import { filterEvents, fixtureEvents } from '../src/api/fixtures';
+import { filterEvents, fixtureCameras, fixtureEvents } from '../src/api/fixtures';
 
 describe('fixture events', () => {
   it('returns the newest page and treats before as exclusive', () => {
@@ -16,6 +16,16 @@ describe('fixture events', () => {
     const rows = filterEvents(fixtureEvents, { cameraId: 'cam2' });
     expect(rows.length).toBeGreaterThan(0);
     expect(rows.every((event) => event.cameraId === 'cam2')).toBe(true);
+  });
+
+  it('includes the room camera and a presence event', () => {
+    expect(fixtureCameras.find((camera) => camera.id === 'cam0')).toMatchObject({
+      kind: 'room',
+      name: 'Room view',
+    });
+    const rows = filterEvents(fixtureEvents, { cameraId: 'cam0' });
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((event) => event.activity === 'present')).toBe(true);
   });
 
   it('uses placeholder cat names', () => {

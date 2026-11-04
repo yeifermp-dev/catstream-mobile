@@ -27,5 +27,17 @@ describe('TodayScreen', () => {
     expect(query?.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(query?.tz.length).toBeGreaterThan(0);
     expect(screen.getByText(`${query?.date} · ${query?.tz}`)).toBeTruthy();
+    expect(screen.queryByText('Presence')).toBeNull();
+    expect(screen.queryByText('Room view')).toBeNull();
+  });
+
+  it('does not add a presence count to the daily meal totals', async () => {
+    await render(<TodayScreen api={createFixtureApi()} />);
+
+    expect(await screen.findByText('cat-a')).toBeTruthy();
+    expect(screen.getAllByText('Eating').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Drinking').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Presence')).toBeNull();
+    expect(screen.queryByText('Room')).toBeNull();
   });
 });
