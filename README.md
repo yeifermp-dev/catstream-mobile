@@ -1,1 +1,86 @@
-# catstream-mobile
+# Catstream
+
+Small pet-feeder camera monitor for iOS, Android, and web. It talks to the separate `catstream-api` service (a C# API reached through a Cloudflare Tunnel). Video URLs always come from that API's HLS proxy.
+
+The app uses Expo SDK 58 and TypeScript. A phone's Expo Go app can lag the current SDK during a release; this project targets SDK 58. Web, a simulator, or a development build use this repo directly.
+
+## Run
+
+```bash
+npm install
+npx expo start
+```
+
+- Web: `npx expo start --web`
+- iOS: `npx expo start --ios` (macOS with a simulator), or scan the QR code from Expo Go when the SDK matches
+- Android: `npx expo start --android`
+
+## Configuration
+
+The API origin is read from `EXPO_PUBLIC_API_BASE_URL`, then from Expo config `extra.apiBaseUrl`, then the placeholder `https://api.example.com`.
+
+| Variable | Purpose | Default |
+| --- | --- | --- |
+| `EXPO_PUBLIC_API_BASE_URL` | Origin of catstream-api. No trailing path. | `https://api.example.com` |
+| `EXPO_PUBLIC_USE_FIXTURES` | Serve the screens from `src/api/fixtures.ts` instead of the network. | `false` |
+
+`app.config.ts` copies the same values into `extra` when Expo evaluates the config. Copy `.env.example` to `.env` for local overrides. `.env` is gitignored. Do not put access tokens or service-token secrets in `EXPO_PUBLIC_*` variables: Expo inlines those into the app bundle.
+
+With fixtures on, cat names in the sample data are `cat-a` and `cat-b`. The screens render whatever names the payload contains.
+
+## Web build
+
+```bash
+npx expo export --platform web
+```
+
+Static files are written to `dist/`.
+
+## Checks
+
+```bash
+npm run lint
+npm run typecheck
+npm test
+```
+
+GitHub Actions runs those three on a self-hosted Linux runner. There is no deploy job.
+
+## API
+
+Types live in `src/api/types.ts`. The client calls:
+
+- `GET /health`
+- `GET /api/cameras`
+- `GET /api/events?limit=50&before=<ISO>&cameraId=<id>`
+- `GET /api/stats/daily?date=YYYY-MM-DD&tz=<IANA>`
+- `GET /api/video/{cameraId}/{path}` for the HLS playlist and segments
+
+Assumptions coded here, so the API can match them:
+
+- Responses are JSON, camelCase. A non-2xx status is an error. `/health` with `status: "degraded"` is still HTTP 200.
+- `confidence` is a fraction from 0 to 1, or null.
+- Events are newest `startedAt` first. `before` is exclusive.
+- `hlsUrl` is relative to the API origin, and every playlist entry stays under `/api/video/`. The player rejects any other host.
+- Daily `cats` is the full set to display. Names are not hard-coded in the app.
+- The app shows `activity` and `cat`. It does not display `label`.
+
+## Auth
+
+Every JSON call and every video request goes through `getAuthHeaders()` in `src/api/auth.ts`. That function returns `{}` today. Web `fetch` also sets `credentials: 'include'`. The web player does the same for media.
+
+Cloudflare Access normally proves a browser session with the `CF_Authorization` cookie (HttpOnly, default SameSite=None). A page that has already logged in through Access will send that cookie to the API host. Native apps do not have that cookie jar, and neither does a video player unless the header hook adds something.
+
+What each player can actually send:
+
+- Android and iOS use `expo-video`. `VideoSource.headers` is passed through, and this app sets it from `getAuthHeaders()`. Confirm on a device that both the playlist and the segment requests keep those headers. HLS stacks have dropped headers on follow-up requests before.
+- Web browsers other than Safari use `hls.js`. `xhrSetup` calls `applyAuthHeaders()`, which reads `getAuthHeaders()`, and sets `xhr.withCredentials = true`. That path needs CORS on `/api/video/*`.
+- Safari plays HLS natively. A media element cannot set `Authorization`, `cf-access-token`, or the Access service-token headers. The player sets `crossorigin="use-credentials"` so the element can send the Access cookie. That also requires credentialed CORS (`Access-Control-Allow-Origin` set to the web app origin, not `*`, and `Access-Control-Allow-Credentials: true`). Without an Access cookie already stored for the API host, Safari will not play.
+
+Recommended next step, still without putting a secret in this repo: sign the person in with Microsoft Entra through Cloudflare Access (later, `expo-auth-session`) and keep the short-lived Access token in memory. `getAuthHeaders()` should then return `cf-access-token: <token>` for both `fetch` and the video players. Access already accepts that header from non-browser clients. The token expires with the Access session and is tied to a user.
+
+A Cloudflare Access service token (`CF-Access-Client-Id` and `CF-Access-Client-Secret`) also gets a request through the tunnel, and it can be attached in the same header hook, including video. Do not ship it in this app. Those values are a long-lived shared secret. `EXPO_PUBLIC_*` values and anything else in the bundle can be extracted from a store build or a web export. A leaked service token can call the tunnel until it is revoked, and it is not a person's identity. It is only reasonable on a private device image where the secret is injected from outside the bundle. This project does not do that.
+
+Validating an Entra bearer token inside catstream-api is the right user check at the origin, but it does not by itself pass Cloudflare Access. Access still has to accept the request (cookie, `cf-access-token`, or a service token) before the C# process sees it.
+
+For the web build, the API also needs CORS on the JSON routes and on the HLS proxy: allow the web origin, allow credentials, and allow the headers `cf-access-token`, `authorization`, `CF-Access-Client-Id`, and `CF-Access-Client-Secret`.
