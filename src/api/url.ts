@@ -1,3 +1,5 @@
+import { MISSING_API_BASE_URL } from './config';
+
 export class VideoUrlError extends Error {
   constructor(message: string) {
     super(message);
@@ -7,28 +9,64 @@ export class VideoUrlError extends Error {
 
 type Query = Record<string, string | number | undefined>;
 
+export interface VideoResolveOptions {
+  platform?: string;
+  pageOrigin?: string | null;
+}
+
+export interface RequestTarget {
+  url: string;
+  credentials: 'include' | 'same-origin';
+}
+
 export function buildApiUrl(baseUrl: string, path: string, query?: Query): string {
-  const root = baseUrl.replace(/\/$/, '');
+  const suffix = path.startsWith('/') ? path : `/${path}`;
+  const root = baseUrl.trim().replace(/\/$/, '');
+  if (!root) {
+    return withQuery(suffix, query);
+  }
   if (!/^https?:\/\//i.test(root)) {
     throw new Error('API base URL must be an absolute http(s) URL.');
   }
-  const suffix = path.startsWith('/') ? path : `/${path}`;
   const url = new URL(`${root}${suffix}`);
-  if (query) {
-    for (const [key, value] of Object.entries(query)) {
-      if (value !== undefined && value !== '') {
-        url.searchParams.set(key, String(value));
-      }
-    }
-  }
+  appendQuery(url, query);
   return url.toString();
 }
 
-/** Resolve an HLS playlist URL. It must stay on this API's /api/video proxy. */
-export function resolveVideoUrl(baseUrl: string, hlsUrl: string): string {
+/** JSON request URL. An empty base is same-origin on web and a hard error on native. */
+export function buildRequestTarget(
+  baseUrl: string,
+  path: string,
+  query: Query | undefined,
+  platform: string,
+): RequestTarget {
+  const root = baseUrl.trim().replace(/\/$/, '');
+  if (!root) {
+    if (platform !== 'web') {
+      throw new Error(MISSING_API_BASE_URL);
+    }
+    return { url: buildApiUrl('', path, query), credentials: 'same-origin' };
+  }
+  return { url: buildApiUrl(root, path, query), credentials: 'include' };
+}
+
+/**
+ * Resolve an HLS playlist URL. It must stay on the API /api/video proxy.
+ * An empty base on web keeps a same-origin relative URL so the player and
+ * any relative segment URLs use the page origin.
+ */
+export function resolveVideoUrl(
+  baseUrl: string,
+  hlsUrl: string,
+  options?: VideoResolveOptions,
+): string {
+  const root = baseUrl.trim().replace(/\/$/, '');
+  if (!root) {
+    return resolveSameOriginVideo(hlsUrl, options);
+  }
   if (hlsUrl.startsWith('/')) {
-    const resolved = buildApiUrl(baseUrl, hlsUrl);
-    assertProxyUrl(baseUrl, resolved);
+    const resolved = buildApiUrl(root, hlsUrl);
+    assertProxyUrl(root, resolved);
     return resolved;
   }
 
@@ -38,8 +76,42 @@ export function resolveVideoUrl(baseUrl: string, hlsUrl: string): string {
   } catch {
     throw new VideoUrlError('Video URL must be a relative API path.');
   }
-  assertProxyUrl(baseUrl, parsed.toString());
+  assertProxyUrl(root, parsed.toString());
   return parsed.toString();
+}
+
+function resolveSameOriginVideo(hlsUrl: string, options?: VideoResolveOptions): string {
+  const platform = options?.platform ?? 'native';
+  if (platform !== 'web') {
+    throw new VideoUrlError(MISSING_API_BASE_URL);
+  }
+  if (hlsUrl.startsWith('/')) {
+    if (!pathOnly(hlsUrl).startsWith('/api/video/')) {
+      throw new VideoUrlError('Video URL must use the API HLS proxy.');
+    }
+    return hlsUrl;
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(hlsUrl);
+  } catch {
+    throw new VideoUrlError('Video URL must be a relative API path.');
+  }
+  const origin = options?.pageOrigin?.trim().replace(/\/$/, '') ?? '';
+  if (!origin) {
+    throw new VideoUrlError(MISSING_API_BASE_URL);
+  }
+  let page: URL;
+  try {
+    page = new URL(origin);
+  } catch {
+    throw new VideoUrlError(MISSING_API_BASE_URL);
+  }
+  if (parsed.origin !== page.origin || !parsed.pathname.startsWith('/api/video/')) {
+    throw new VideoUrlError('Video URL must use the API HLS proxy.');
+  }
+  return `${parsed.pathname}${parsed.search}`;
 }
 
 function assertProxyUrl(baseUrl: string, candidate: string): void {
@@ -47,5 +119,27 @@ function assertProxyUrl(baseUrl: string, candidate: string): void {
   const video = new URL(candidate);
   if (video.origin !== base.origin || !video.pathname.startsWith('/api/video/')) {
     throw new VideoUrlError('Video URL must use the API HLS proxy.');
+  }
+}
+
+function pathOnly(value: string): string {
+  const query = value.indexOf('?');
+  return query === -1 ? value : value.slice(0, query);
+}
+
+function withQuery(path: string, query?: Query): string {
+  const params = new URLSearchParams();
+  appendQuery(params, query);
+  const encoded = params.toString();
+  return encoded ? `${path}?${encoded}` : path;
+}
+
+function appendQuery(target: { searchParams: URLSearchParams } | URLSearchParams, query?: Query): void {
+  if (!query) return;
+  const params = target instanceof URLSearchParams ? target : target.searchParams;
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined && value !== '') {
+      params.set(key, String(value));
+    }
   }
 }

@@ -1,8 +1,10 @@
+import { Platform } from 'react-native';
+
 import { getAuthHeaders } from './auth';
-import { fixturesEnabled, getApiBaseUrl } from './config';
+import { fixturesEnabled, getConfiguredApiBaseUrl } from './config';
 import { createFixtureApi } from './fixtures';
 import type { Api, DailyQuery, EventsQuery } from './types';
-import { buildApiUrl } from './url';
+import { buildRequestTarget } from './url';
 
 export class ApiError extends Error {
   readonly status: number;
@@ -20,23 +22,27 @@ type Query = Record<string, string | number | undefined>;
 
 export interface HttpApiOptions {
   fetchImpl?: typeof fetch;
+  /** Pass '' for an empty configuration. Omit to read the app config. */
   baseUrl?: string;
+  platform?: string;
   getAuthHeaders?: () => Record<string, string>;
 }
 
 export function createHttpApi(options: HttpApiOptions = {}): Api {
   const fetchImpl = options.fetchImpl ?? fetch;
-  const baseUrl = options.baseUrl ?? getApiBaseUrl();
+  const baseUrl = options.baseUrl !== undefined ? options.baseUrl : getConfiguredApiBaseUrl();
+  const platform = options.platform ?? Platform.OS;
   const authHeaders = options.getAuthHeaders ?? getAuthHeaders;
 
   async function request<T>(path: string, query?: Query): Promise<T> {
-    const response = await fetchImpl(buildApiUrl(baseUrl, path, query), {
+    const target = buildRequestTarget(baseUrl, path, query, platform);
+    const response = await fetchImpl(target.url, {
       method: 'GET',
       headers: {
         Accept: 'application/json',
         ...authHeaders(),
       },
-      credentials: 'include',
+      credentials: target.credentials,
     });
     if (!response.ok) {
       throw new ApiError(response.status, path);

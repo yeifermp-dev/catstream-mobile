@@ -20,11 +20,6 @@ describe('CamerasScreen', () => {
     expect(screen.getByText('Online')).toBeTruthy();
     expect(screen.getByText('Offline')).toBeTruthy();
     expect(screen.getByText('Connected')).toBeTruthy();
-    expect(
-      screen.getByText('player:https://api.example.com/api/video/cam1/index.m3u8'),
-    ).toBeTruthy();
-    expect(
-      screen.getByText('player:https://api.example.com/api/video/cam2/index.m3u8'),
-    ).toBeTruthy();
+    expect(screen.getAllByText('API base URL not configured')).toHaveLength(2);
   });
 });

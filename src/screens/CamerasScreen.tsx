@@ -1,11 +1,11 @@
 import { useCallback, useMemo } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Platform, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { getApi } from '../api/client';
+import { getConfiguredApiBaseUrl, readPageOrigin } from '../api/config';
 import { formatWhen } from '../api/format';
 import type { Api, Camera, HealthResponse } from '../api/types';
 import { resolveVideoUrl, VideoUrlError } from '../api/url';
-import { getApiBaseUrl } from '../api/config';
 import { CameraPlayer } from '../components/CameraPlayer';
 import { Screen } from '../components/Screen';
 import { StatusBadge } from '../components/StatusBadge';
@@ -104,7 +104,13 @@ function CameraCard({ camera, wide }: { camera: Camera; wide: boolean }) {
 
 function streamFor(camera: Camera): { uri: string | null; error: string | null } {
   try {
-    return { uri: resolveVideoUrl(getApiBaseUrl(), camera.hlsUrl), error: null };
+    return {
+      uri: resolveVideoUrl(getConfiguredApiBaseUrl(), camera.hlsUrl, {
+        platform: Platform.OS,
+        pageOrigin: readPageOrigin(),
+      }),
+      error: null,
+    };
   } catch (err) {
     const message = err instanceof VideoUrlError ? err.message : 'Invalid stream URL';
     return { uri: null, error: message };

@@ -12,9 +12,10 @@ function canPlayNativeHls(video: VideoEl): boolean {
 }
 
 /**
- * Web player. Safari plays HLS natively and cannot attach request headers, so
- * the element uses credentialed CORS and relies on the Access cookie.
- * Other browsers use hls.js and xhrSetup, which calls getAuthHeaders().
+ * Web player. A relative playlist URL stays on the page origin, so same-origin
+ * segment URLs do too. Safari cannot attach request headers; credentialed
+ * playback sends cookies. Other browsers use hls.js xhrSetup, which calls
+ * getAuthHeaders() and sets withCredentials so cookies are sent as well.
  */
 export function CameraPlayer({ uri, label }: { uri: string; label: string }) {
   const videoRef = useRef<VideoEl | null>(null);
