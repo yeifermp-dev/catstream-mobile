@@ -1,6 +1,6 @@
 import type { ExpoConfig } from 'expo/config';
 
-const apiBaseUrl = process.env.EXPO_PUBLIC_API_BASE_URL?.trim() || 'https://api.example.com';
+const apiBaseUrl = (process.env.EXPO_PUBLIC_API_BASE_URL ?? '').trim().replace(/\/$/, '');
 
 const config: ExpoConfig = {
   name: 'Catstream',

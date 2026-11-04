@@ -17,24 +17,30 @@ npx expo start
 
 ## Configuration
 
-The API origin is read from `EXPO_PUBLIC_API_BASE_URL`, then from Expo config `extra.apiBaseUrl`, then the placeholder `https://api.example.com`.
+`EXPO_PUBLIC_API_BASE_URL` is the API origin, with no path. An empty string and an unset variable are the same. Expo config `extra.apiBaseUrl` receives that value and does not fill in a placeholder. An explicit empty env value wins over `extra`, so a web export cannot silently pick up `https://api.example.com`.
 
-| Variable | Purpose | Default |
+| Variable | Purpose | When empty or unset |
 | --- | --- | --- |
-| `EXPO_PUBLIC_API_BASE_URL` | Origin of catstream-api. No trailing path. | `https://api.example.com` |
+| `EXPO_PUBLIC_API_BASE_URL` | Origin of catstream-api. | Web: same origin. Native: not configured. |
 | `EXPO_PUBLIC_USE_FIXTURES` | Serve the screens from `src/api/fixtures.ts` instead of the network. | `false` |
 
-`app.config.ts` copies the same values into `extra` when Expo evaluates the config. Copy `.env.example` to `.env` for local overrides. `.env` is gitignored. Do not put access tokens or service-token secrets in `EXPO_PUBLIC_*` variables: Expo inlines those into the app bundle.
+On web, empty means the app is served by catstream-api on the same origin. JSON calls use relative paths (`/health`, `/api/...`) with `credentials: 'same-origin'`, so cookies are sent. HLS playlists stay relative (`/api/video/...`) and resolve against `window.location.origin`. The player accepts that origin and rejects any other host. `hls.js` loads the relative playlist with `xhr.withCredentials`, and Safari plays the same relative URL, so relative segment URLs stay on the page origin and cookies are sent.
+
+On native there is no page origin. An empty base URL does not call the network and the cameras screen shows "API base URL not configured". Set the full `https` URL for iOS and Android. `https://api.example.com` in `.env.example` is only an example, not a runtime fallback.
+
+`app.config.ts` copies the env value into `extra` when Expo evaluates the config. Copy `.env.example` to `.env` for local overrides. `.env` is gitignored. Do not put access tokens or service-token secrets in `EXPO_PUBLIC_*` variables: Expo inlines those into the app bundle.
 
 With fixtures on, cat names in the sample data are `cat-a` and `cat-b`. The screens render whatever names the payload contains.
 
 ## Web build
 
+For same-origin hosting, leave the API base URL unset or empty when exporting:
+
 ```bash
-npx expo export --platform web
+EXPO_PUBLIC_API_BASE_URL= npx expo export --platform web
 ```
 
-Static files are written to `dist/`.
+Static files are written to `dist/`. Native builds need the full `https` URL instead of an empty value.
 
 ## Checks
 
@@ -67,7 +73,7 @@ Assumptions coded here, so the API can match them:
 
 ## Auth
 
-Every JSON call and every video request goes through `getAuthHeaders()` in `src/api/auth.ts`. That function returns `{}` today. Web `fetch` also sets `credentials: 'include'`. The web player does the same for media.
+Every JSON call and every video request goes through `getAuthHeaders()` in `src/api/auth.ts`. That function returns `{}` today. A configured absolute origin uses `credentials: 'include'`. Same-origin web uses `credentials: 'same-origin'` for JSON, and the player loads a relative playlist so media cookies go to the page origin.
 
 Cloudflare Access normally proves a browser session with the `CF_Authorization` cookie (HttpOnly, default SameSite=None). A page that has already logged in through Access will send that cookie to the API host. Native apps do not have that cookie jar, and neither does a video player unless the header hook adds something.
 

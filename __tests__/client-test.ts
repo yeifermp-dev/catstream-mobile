@@ -75,6 +75,35 @@ describe('http client', () => {
     expect(url.searchParams.get('tz')).toBe('UTC');
   });
 
+  it('uses a relative URL and same-origin cookies when the web base URL is empty', async () => {
+    const fetchImpl = jest.fn(async () => jsonResponse({ status: 'ok', database: 'ok' } satisfies HealthResponse));
+    const api = createHttpApi({
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      baseUrl: '',
+      platform: 'web',
+    });
+
+    await api.getHealth();
+
+    expect(fetchImpl).toHaveBeenCalledWith('/health', {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      credentials: 'same-origin',
+    });
+  });
+
+  it('does not call the network on native when the base URL is empty', async () => {
+    const fetchImpl = jest.fn();
+    const api = createHttpApi({
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      baseUrl: '',
+      platform: 'ios',
+    });
+
+    await expect(api.getCameras()).rejects.toThrow('API base URL not configured');
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
   it('throws when the API responds with an error status', async () => {
     const fetchImpl = jest.fn(async () => jsonResponse({ error: 'nope' }, 401));
     const api = createHttpApi({
