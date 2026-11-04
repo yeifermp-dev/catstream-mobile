@@ -50,7 +50,32 @@ npm run typecheck
 npm test
 ```
 
-GitHub Actions runs those three on a self-hosted Linux runner. There is no deploy job.
+GitHub Actions runs those three on a self-hosted Linux runner (`linux`). Pull requests stop there.
+
+## Deploy
+
+A push to `main`, or a manual `workflow_dispatch` run, publishes the web export after those checks pass. The job runs on the same self-hosted runner as the API and does not use sudo. Pull requests do not deploy.
+
+The export turns fixtures off and sets `EXPO_PUBLIC_API_BASE_URL` empty, then replaces the publish directory with `dist/`:
+
+```bash
+EXPO_PUBLIC_USE_FIXTURES=false EXPO_PUBLIC_API_BASE_URL= npx expo export --platform web
+rsync -a --delete dist/ /opt/catstream-web/
+```
+
+An empty or unset `EXPO_PUBLIC_API_BASE_URL` is the same-origin web configuration, so the published app requests relative paths such as `/api/...`. The runner needs `rsync` on `PATH`.
+
+### One-time setup
+
+On the runner host, create the publish directory once and give it to the account that runs GitHub Actions. Pass that account as the only argument:
+
+```bash
+sudo deploy/setup-server.sh <runner-user>
+```
+
+That creates `/opt/catstream-web` owned by that account, which is what lets the deploy job publish without sudo.
+
+Set `CATSTREAM_WEB_ROOT` on the API to the published directory (`/opt/catstream-web`) so the API serves these files.
 
 ## API
 
