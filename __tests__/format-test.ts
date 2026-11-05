@@ -1,4 +1,4 @@
-import { formatActivity, formatConfidence, formatWhen, todayInTimeZone } from '../src/api/format';
+import { formatActivity, formatCameraKind, formatConfidence, formatWhen, todayInTimeZone } from '../src/api/format';
 
 describe('formatters', () => {
   it('formats confidence as a percentage of a 0 to 1 fraction', () => {
@@ -10,7 +10,16 @@ describe('formatters', () => {
 
   it('labels known activities and keeps unknown ones', () => {
     expect(formatActivity('eating')).toBe('Eating');
+    expect(formatActivity('drinking')).toBe('Drinking');
+    expect(formatActivity('present')).toBe('Presence');
     expect(formatActivity('visiting')).toBe('visiting');
+  });
+
+  it('labels room and unknown camera kinds', () => {
+    expect(formatCameraKind('food')).toBe('Food');
+    expect(formatCameraKind('water')).toBe('Water');
+    expect(formatCameraKind('room')).toBe('Room');
+    expect(formatCameraKind('other')).toBe('Camera');
   });
 
   it('formats timestamps and leaves blanks', () => {

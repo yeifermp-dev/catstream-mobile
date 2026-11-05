@@ -7,6 +7,7 @@ export const colors = {
   line: '#2c333a',
   food: '#e2a23a',
   water: '#4c93e6',
+  room: '#7eb8a0',
   online: '#3dbe86',
   offline: '#8b949e',
   unknown: '#e2a23a',

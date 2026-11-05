@@ -8,13 +8,14 @@ export interface HealthResponse {
   database: DatabaseStatus;
 }
 
-export type CameraKind = 'food' | 'water';
+/** Known values are food, water, and room. Other strings are still rendered. */
+export type CameraKind = 'food' | 'water' | 'room';
 export type CameraStatus = 'online' | 'offline' | 'unknown';
 
 export interface Camera {
   id: string;
   name: string;
-  kind: CameraKind;
+  kind: CameraKind | (string & {});
   status: CameraStatus;
   lastSeenAt: string | null;
   /** Relative to the API base URL. Playlist and segments stay on the HLS proxy. */

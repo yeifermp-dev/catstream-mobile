@@ -121,6 +121,8 @@ Assumptions coded here, so the API can match them:
 - `hlsUrl` is relative to the API origin, and every playlist entry stays under `/api/video/`. The player rejects any other host.
 - Daily `cats` is the full set to display. Names are not hard-coded in the app.
 - The app shows `activity` and `cat`. It does not display `label`.
+- Camera `kind` may be `food`, `water`, or `room`. Any other value is shown as a generic camera. The list renders every camera the API returns.
+- Activity `present` is shown as presence. Daily stats only show eating and drinking counts.
 
 ## Auth
 

@@ -17,9 +17,34 @@ describe('CamerasScreen', () => {
 
     expect(await screen.findByText('Food bowl')).toBeTruthy();
     expect(screen.getByText('Water bowl')).toBeTruthy();
+    expect(screen.getByText('Room view')).toBeTruthy();
+    expect(screen.getByText('Room')).toBeTruthy();
     expect(screen.getByText('Online')).toBeTruthy();
     expect(screen.getByText('Offline')).toBeTruthy();
+    expect(screen.getByText('Unknown')).toBeTruthy();
     expect(screen.getByText('Connected')).toBeTruthy();
-    expect(screen.getAllByText('API base URL not configured')).toHaveLength(2);
+    expect(screen.getAllByText('API base URL not configured')).toHaveLength(3);
+  });
+
+  it('renders an unknown camera kind without assuming a fixed list', async () => {
+    const api = createFixtureApi();
+    const cameras = await api.getCameras();
+    api.getCameras = async () => [
+      ...cameras,
+      {
+        id: 'cam9',
+        name: 'Extra view',
+        kind: 'other',
+        status: 'online',
+        lastSeenAt: null,
+        hlsUrl: '/api/video/cam9/index.m3u8',
+      },
+    ];
+
+    await render(<CamerasScreen api={api} />);
+
+    expect(await screen.findByText('Extra view')).toBeTruthy();
+    expect(screen.getByText('Camera')).toBeTruthy();
+    expect(screen.getAllByText('API base URL not configured')).toHaveLength(4);
   });
 });

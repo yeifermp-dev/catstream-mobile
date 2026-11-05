@@ -14,6 +14,14 @@ export const fixtureHealth: HealthResponse = {
 
 export const fixtureCameras: Camera[] = [
   {
+    id: 'cam0',
+    name: 'Room view',
+    kind: 'room',
+    status: 'unknown',
+    lastSeenAt: null,
+    hlsUrl: '/api/video/cam0/index.m3u8',
+  },
+  {
     id: 'cam1',
     name: 'Food bowl',
     kind: 'food',
@@ -32,6 +40,16 @@ export const fixtureCameras: Camera[] = [
 ];
 
 export const fixtureEvents: EventRecord[] = [
+  {
+    id: 'evt-5',
+    cameraId: 'cam0',
+    label: 'present',
+    cat: 'cat-a',
+    activity: 'present',
+    confidence: 0.7,
+    startedAt: '2026-11-04T16:00:00.000Z',
+    endedAt: null,
+  },
   {
     id: 'evt-1',
     cameraId: 'cam1',
