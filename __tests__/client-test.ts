@@ -5,6 +5,7 @@ function jsonResponse(body: unknown, status = 200): Response {
   return {
     ok: status >= 200 && status < 300,
     status,
+    text: async () => (body === undefined ? '' : JSON.stringify(body)),
     json: async () => body,
   } as Response;
 }

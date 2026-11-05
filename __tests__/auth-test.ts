@@ -1,8 +1,24 @@
-import { applyAuthHeaders, getAuthHeaders } from '../src/api/auth';
+import { applyAuthHeaders, getAuthHeaders, rememberAccessSession } from '../src/api/auth';
 
 describe('auth headers', () => {
-  it('returns no headers until login is wired', () => {
+  afterEach(() => {
+    rememberAccessSession(null);
+  });
+
+  it('returns no headers until sign-in', () => {
     expect(getAuthHeaders()).toEqual({});
+  });
+
+  it('sends the Access token as a bearer token', () => {
+    rememberAccessSession({
+      accessToken: 'oauth-test-token',
+      refreshToken: null,
+      expiresAt: null,
+      tokenEndpoint: 'https://api.example.com/oauth/token',
+      clientId: 'public-client',
+      resource: 'https://api.example.com',
+    });
+    expect(getAuthHeaders()).toEqual({ Authorization: 'Bearer oauth-test-token' });
   });
 
   it('copies auth headers onto a video request', () => {

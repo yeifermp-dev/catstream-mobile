@@ -1,12 +1,26 @@
+import type { AccessSession } from './accessFlow';
+
 /**
  * Single header source for JSON requests and video requests.
- * Returns an empty object until a login flow stores a token in memory.
  * Callers must not mutate the returned object.
+ * Web stays empty and uses the Access cookie. Native sends the Managed OAuth
+ * access token as a bearer token after sign-in.
  */
 const NO_AUTH_HEADERS: Record<string, string> = {};
 
+let session: AccessSession | null = null;
+
+export function rememberAccessSession(next: AccessSession | null): void {
+  session = next;
+}
+
+export function currentAccessSession(): AccessSession | null {
+  return session;
+}
+
 export function getAuthHeaders(): Record<string, string> {
-  return NO_AUTH_HEADERS;
+  if (!session?.accessToken) return NO_AUTH_HEADERS;
+  return { Authorization: `Bearer ${session.accessToken}` };
 }
 
 export type HeaderSink = {

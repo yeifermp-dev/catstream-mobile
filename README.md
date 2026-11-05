@@ -42,6 +42,32 @@ EXPO_PUBLIC_API_BASE_URL= npx expo export --platform web
 
 Static files are written to `dist/`. Native builds need the full `https` URL instead of an empty value.
 
+## Device builds
+
+Remote push does not work in Expo Go on Android. Use a development build:
+
+```bash
+npx expo install expo-dev-client
+eas build --profile development --platform android
+eas build --profile development --platform ios
+```
+
+`eas.json` has `development` (internal APK, dev client), `preview` (internal), and `production`. None of the profiles contain secrets.
+
+Set `EXPO_PUBLIC_EAS_PROJECT_ID` to the EAS project UUID before requesting a push token. Leave it empty in git. The value is read from that variable and from `extra.eas.projectId`.
+
+## Push notifications
+
+On a physical iOS or Android device the app asks for permission, creates the Android `events` channel, then calls `getExpoPushTokenAsync({ projectId })`. It registers with `POST /api/push/tokens` and body `{ token, platform }`. If the token changes, the previous token is removed with `DELETE /api/push/tokens/{token}` and the new one is posted. The Settings toggle turns this on or off. Off sends `DELETE` for the current token. Tapping a notification opens the Events tab with `eventId` and `cameraId` from the notification data. Web does nothing and does not use web push.
+
+To test: install a development build on a device, sign in, enable notifications, and have the API send an Expo push whose data is `{ "eventId": "evt-1", "cameraId": "cam1" }`.
+
+Infra and secrets, held by DevOps and EAS, not by this repo:
+
+- An EAS project. Its project id is `EXPO_PUBLIC_EAS_PROJECT_ID`.
+- Android: FCM V1. `google-services.json` is supplied at build time and is gitignored. The FCM service account key is uploaded with `eas credentials`, not committed.
+- iOS: an Apple Developer account, and an APNs key uploaded with `eas credentials`.
+
 ## Checks
 
 ```bash
@@ -100,7 +126,20 @@ Assumptions coded here, so the API can match them:
 
 ## Auth
 
-Every JSON call and every video request goes through `getAuthHeaders()` in `src/api/auth.ts`. That function returns `{}` today. A configured absolute origin uses `credentials: 'include'`. Same-origin web uses `credentials: 'same-origin'` for JSON, and the player loads a relative playlist so media cookies go to the page origin.
+Every JSON call and every video request goes through `getAuthHeaders()` in `src/api/auth.ts`. A configured absolute origin uses `credentials: 'include'`. Same-origin web uses `credentials: 'same-origin'` for JSON, and the player loads a relative playlist so media cookies go to the page origin. Web does not add an access token. Native adds `Authorization: Bearer` after sign-in.
+
+Native sign-in uses Cloudflare Access Managed OAuth (authorization code and PKCE) through `expo-web-browser` and `expo-auth-session`. The opaque access token and refresh token are stored in `expo-secure-store`. The system browser does not share its cookie jar with the app, so the `CF_Authorization` cookie cannot be copied into `cf-access-token`. Managed OAuth tokens are opaque and are sent as `Authorization: Bearer`. `cf-access-token` is the header for the JWT returned by `cloudflared access login`, and it is the wrong header for this token. No service token is shipped in the bundle.
+
+DevOps configures the Access application as follows:
+
+- Self-hosted application on the API hostname. No bypass for `/api` or `/health`.
+- Login method: Microsoft Entra ID.
+- Managed OAuth enabled under Advanced settings.
+- Allow the redirect URI `catstream://oauth` exactly. Custom schemes cannot use a wildcard.
+- Short access-token lifetime (about 15 minutes) and a longer grant session (about 24 hours). The app refreshes in the background and signs the person in again when the grant ends.
+- Do not add a Service Auth policy for this app. A service token is a shared secret and must not be embedded here.
+
+The origin still receives `Cf-Access-Jwt-Assertion` after Access validates the bearer token. If Managed OAuth cannot be turned on, the later path is a public Entra client with PKCE and an API audience, with Access configured to accept that token. Until Access accepts it, the request never reaches the API.
 
 Cloudflare Access normally proves a browser session with the `CF_Authorization` cookie (HttpOnly, default SameSite=None). A page that has already logged in through Access will send that cookie to the API host. Native apps do not have that cookie jar, and neither does a video player unless the header hook adds something.
 
