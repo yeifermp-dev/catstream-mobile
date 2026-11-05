@@ -3,14 +3,18 @@ import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
+import { easProjectIdFromEnv } from './easProjectId';
 import { acquireExpoPushToken } from './push';
 
 export function readEasProjectId(): string {
   const extra = Constants.expoConfig?.extra as { eas?: { projectId?: unknown } } | undefined;
   const fromExtra = extra?.eas?.projectId;
   if (typeof fromExtra === 'string' && fromExtra.trim()) return fromExtra.trim();
-  const fromEnv = process.env.EXPO_PUBLIC_EAS_PROJECT_ID?.trim();
-  return fromEnv ?? '';
+
+  const fromEasConfig = Constants.easConfig?.projectId;
+  if (typeof fromEasConfig === 'string' && fromEasConfig.trim()) return fromEasConfig.trim();
+
+  return easProjectIdFromEnv(process.env.EXPO_PUBLIC_EAS_PROJECT_ID);
 }
 
 export function acquireDevicePushToken(): Promise<string> {
