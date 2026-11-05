@@ -54,7 +54,7 @@ eas build --profile development --platform ios
 
 `eas.json` has `development` (internal APK, dev client), `preview` (internal), and `production`. None of the profiles contain secrets.
 
-Set `EXPO_PUBLIC_EAS_PROJECT_ID` to the EAS project UUID before requesting a push token. Leave it empty in git. The value is read from that variable and from `extra.eas.projectId`.
+`app.config.ts` sets `extra.eas.projectId` from `EXPO_PUBLIC_EAS_PROJECT_ID` when that variable is non-empty, and otherwise uses the committed EAS project id. Push token requests read `extra.eas.projectId`.
 
 ## Push notifications
 
@@ -64,8 +64,8 @@ To test: install a development build on a device, sign in, enable notifications,
 
 Infra and secrets, held by DevOps and EAS, not by this repo:
 
-- An EAS project. Its project id is `EXPO_PUBLIC_EAS_PROJECT_ID`.
-- Android: FCM V1. `google-services.json` is supplied at build time and is gitignored. The FCM service account key is uploaded with `eas credentials`, not committed.
+- An EAS project. The project id is committed in `app.config.ts` and can be overridden with `EXPO_PUBLIC_EAS_PROJECT_ID`.
+- Android: FCM V1. When `GOOGLE_SERVICES_JSON` is set to a `google-services.json` path, the app config points `android.googleServicesFile` at that file. EAS file env vars provide the path at build time. The file stays gitignored and is not committed. The FCM service account key is uploaded with `eas credentials`, not committed.
 - iOS: an Apple Developer account, and an APNs key uploaded with `eas credentials`.
 
 ## Checks

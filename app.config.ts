@@ -1,10 +1,12 @@
 import type { ExpoConfig } from 'expo/config';
 
 const apiBaseUrl = (process.env.EXPO_PUBLIC_API_BASE_URL ?? '').trim().replace(/\/$/, '');
+const googleServicesFile = process.env.GOOGLE_SERVICES_JSON?.trim();
 
 const config: ExpoConfig = {
   name: 'Catstream',
   slug: 'catstream',
+  owner: 'yeifermpdev',
   version: '1.0.0',
   orientation: 'default',
   icon: './assets/icon.png',
@@ -14,7 +16,8 @@ const config: ExpoConfig = {
     apiBaseUrl,
     useFixtures: process.env.EXPO_PUBLIC_USE_FIXTURES === 'true',
     eas: {
-      projectId: process.env.EXPO_PUBLIC_EAS_PROJECT_ID?.trim() ?? '',
+      projectId:
+        process.env.EXPO_PUBLIC_EAS_PROJECT_ID?.trim() || '08b56704-e586-43f7-b83c-24aa7c07400d',
     },
   },
   plugins: [
@@ -28,10 +31,11 @@ const config: ExpoConfig = {
   ],
   ios: {
     supportsTablet: true,
-    bundleIdentifier: 'com.example.catstream',
+    bundleIdentifier: 'com.yeifermpdev.catstream',
   },
   android: {
-    package: 'com.example.catstream',
+    package: 'com.yeifermpdev.catstream',
+    ...(googleServicesFile ? { googleServicesFile } : {}),
     adaptiveIcon: {
       backgroundColor: '#101214',
       foregroundImage: './assets/android-icon-foreground.png',
