@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import { WebNotificationsCard } from '../src/notifications/WebNotificationsCard';
 import type { WebPushBrowser, WebPushEnvironment } from '../src/notifications/webPush';
@@ -45,11 +45,13 @@ describe('WebNotificationsCard', () => {
     await render(<WebNotificationsCard environment={environment()} browser={actions} />);
 
     expect(screen.getByText('Alerts for bowl events in this browser.')).toBeTruthy();
-    fireEvent.press(screen.getByRole('button', { name: 'Enable notifications' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Enable notifications' }));
     expect(actions.requestPermission).toHaveBeenCalledTimes(1);
     expect(actions.registerServiceWorker).not.toHaveBeenCalled();
-    release('denied');
-    expect(await screen.findByText('Notification permission was not granted')).toBeTruthy();
+    await act(async () => {
+      release('denied');
+    });
+    expect(screen.getByText('Notification permission was not granted')).toBeTruthy();
   });
 
   it('shows Disable once a subscription exists', async () => {
