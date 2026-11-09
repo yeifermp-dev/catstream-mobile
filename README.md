@@ -40,7 +40,7 @@ For same-origin hosting, leave the API base URL unset or empty when exporting:
 EXPO_PUBLIC_API_BASE_URL= npx expo export --platform web
 ```
 
-Static files are written to `dist/`. Native builds need the full `https` URL instead of an empty value.
+Static files are written to `dist/`. The export also copies `public/` to that root, including `manifest.webmanifest`, `sw.js`, `icon-192.png`, `icon-512.png`, and `apple-touch-icon.png`. `public/index.html` is the single-page template, so the built `index.html` links the manifest with `crossorigin="use-credentials"` and includes the Apple standalone meta tags. Native builds need the full `https` URL instead of an empty value.
 
 ## Device builds
 
@@ -58,9 +58,24 @@ eas build --profile development --platform ios
 
 ## Push notifications
 
-On a physical iOS or Android device the app asks for permission, creates the Android `events` channel, then calls `getExpoPushTokenAsync({ projectId })`. It registers with `POST /api/push/tokens` and body `{ token, platform }`. If the token changes, the previous token is removed with `DELETE /api/push/tokens/{token}` and the new one is posted. The Settings toggle turns this on or off. Off sends `DELETE` for the current token. Tapping a notification opens the Events tab with `eventId` and `cameraId` from the notification data. Web does nothing and does not use web push.
+On a physical iOS or Android device the app asks for permission, creates the Android `events` channel, then calls `getExpoPushTokenAsync({ projectId })`. It registers with `POST /api/push/tokens` and body `{ token, platform }`. If the token changes, the previous token is removed with `DELETE /api/push/tokens/{token}` and the new one is posted. The Settings toggle turns this on or off. Off sends `DELETE` for the current token. Tapping a notification opens the Events tab with `eventId` and `cameraId` from the notification data. That native path stays off on web.
 
-To test: install a development build on a device, sign in, enable notifications, and have the API send an Expo push whose data is `{ "eventId": "evt-1", "cameraId": "cam1" }`.
+The web build uses Web Push (VAPID) beside that native path. Settings shows Enable notifications only when `serviceWorker` is on `navigator` and `PushManager` is on `window`. The tap calls `Notification.requestPermission()` before any other await, then registers `/sw.js` at scope `/`, reads `GET /api/push/web/vapid-public-key`, subscribes, and `POST`s `PushSubscription.toJSON()` to `/api/push/web/subscriptions`. Disable unsubscribes in the browser and `DELETE`s `{ endpoint }` on that same path. JSON calls use the existing client, so an empty API base URL sends `credentials: 'same-origin'` and an absolute origin sends `credentials: 'include'`. On iPhone and iPad, outside standalone display, Settings tells the person to Add to Home Screen first. Web push on iOS 16.4+ works from that Home Screen app.
+
+`public/sw.js` shows the push payload and, on click, focuses an open window and navigates it to `data.url` (or `/events`). With no open window it calls `openWindow`. Paths that are not same-origin app paths open `/events`. The worker has no fetch handler, so `/api` is not cached.
+
+The access proxy must allow these same-origin requests with the session cookie and must not bypass them. A login redirect or an HTML challenge page breaks the manifest and the service worker. Serve `/sw.js` as JavaScript and `/manifest.webmanifest` as a manifest or JSON document.
+
+- `GET /manifest.webmanifest` (the document link uses `crossorigin="use-credentials"`)
+- `GET /sw.js`
+- `GET /icon-192.png`, `GET /icon-512.png`, `GET /apple-touch-icon.png` (the Apple icon link also uses `crossorigin="use-credentials"`)
+- `GET /api/push/web/vapid-public-key`
+- `POST /api/push/web/subscriptions`
+- `DELETE /api/push/web/subscriptions`
+
+To test native push: install a development build on a device, sign in, enable notifications, and have the API send an Expo push whose data is `{ "eventId": "evt-1", "cameraId": "cam1" }`.
+
+To test web push on an iPhone (iOS 16.4 or later, HTTPS): open the site in Safari and sign in through the access proxy. Settings shows the Home Screen hint. Use Share, then Add to Home Screen, and open Catstream from the Home Screen. In Settings, tap Enable notifications and allow the prompt. A web push whose `url` is `/events` should focus that page. Disable notifications removes the browser subscription and deletes it on the API. Firefox on Android can enable notifications from the browser tab; it does not need the Home Screen step.
 
 Infra and secrets, held by DevOps and EAS, not by this repo:
 

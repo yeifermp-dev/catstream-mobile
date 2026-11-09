@@ -133,5 +133,10 @@ export function createFixtureApi(): Api {
     },
     async registerPushToken() {},
     async deletePushToken() {},
+    async getWebPushPublicKey() {
+      return { enabled: false };
+    },
+    async registerWebPushSubscription() {},
+    async deleteWebPushSubscription() {},
   };
 }

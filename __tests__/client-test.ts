@@ -105,6 +105,87 @@ describe('http client', () => {
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
+  it('reads the web push public key and posts or deletes a subscription', async () => {
+    const subscription = {
+      endpoint: 'https://api.example.com/push/subscription',
+      expirationTime: null,
+      keys: { p256dh: 'p256dh-key', auth: 'auth-key' },
+    };
+    const fetchImpl = jest.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('/vapid-public-key')) return jsonResponse({ publicKey: 'public-key' });
+      return jsonResponse(undefined, 204);
+    });
+    const api = createHttpApi({
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      baseUrl,
+    });
+
+    await expect(api.getWebPushPublicKey()).resolves.toEqual({
+      enabled: true,
+      publicKey: 'public-key',
+    });
+    await api.registerWebPushSubscription(subscription);
+    await api.deleteWebPushSubscription(subscription.endpoint);
+
+    expect(fetchImpl).toHaveBeenNthCalledWith(1, `${baseUrl}/api/push/web/vapid-public-key`, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      credentials: 'include',
+    });
+    expect(fetchImpl).toHaveBeenNthCalledWith(2, `${baseUrl}/api/push/web/subscriptions`, {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify(subscription),
+    });
+    expect(fetchImpl).toHaveBeenNthCalledWith(3, `${baseUrl}/api/push/web/subscriptions`, {
+      method: 'DELETE',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ endpoint: subscription.endpoint }),
+    });
+  });
+
+  it('treats a disabled or missing web push key as off', async () => {
+    const disabledFetch = jest.fn(async () => jsonResponse({ enabled: false }));
+    const disabled = createHttpApi({
+      fetchImpl: disabledFetch as unknown as typeof fetch,
+      baseUrl,
+    });
+    await expect(disabled.getWebPushPublicKey()).resolves.toEqual({ enabled: false });
+
+    const missingFetch = jest.fn(async () => jsonResponse(undefined, 404));
+    const missing = createHttpApi({
+      fetchImpl: missingFetch as unknown as typeof fetch,
+      baseUrl: '',
+      platform: 'web',
+    });
+    await expect(missing.getWebPushPublicKey()).resolves.toEqual({ enabled: false });
+    expect(missingFetch).toHaveBeenCalledWith('/api/push/web/vapid-public-key', {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      credentials: 'same-origin',
+    });
+  });
+
+  it('sends the web push key request with same-origin cookies', async () => {
+    const fetchImpl = jest.fn(async () => jsonResponse({ publicKey: 'public-key' }));
+    const api = createHttpApi({
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      baseUrl: '',
+      platform: 'web',
+    });
+
+    await api.getWebPushPublicKey();
+
+    expect(fetchImpl).toHaveBeenCalledWith('/api/push/web/vapid-public-key', {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      credentials: 'same-origin',
+    });
+  });
+
   it('throws when the API responds with an error status', async () => {
     const fetchImpl = jest.fn(async () => jsonResponse({ error: 'nope' }, 401));
     const api = createHttpApi({
