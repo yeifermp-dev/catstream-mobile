@@ -151,13 +151,15 @@ describe('push registration', () => {
   });
 
   it('opens the events tab from notification data', () => {
+    const eventId = '11111111-2222-4333-8444-555555555555';
     const navigate = jest.fn();
-    expect(notificationTarget({ eventId: 'evt-1', cameraId: 'cam1' })).toEqual({
-      eventId: 'evt-1',
+    expect(notificationTarget({ eventId, cameraId: 'cam1' })).toEqual({
+      eventId,
       cameraId: 'cam1',
     });
-    expect(openNotificationTarget({ eventId: 'evt-1', cameraId: 'cam1' }, navigate)).toBe(true);
-    expect(navigate).toHaveBeenCalledWith('/events?eventId=evt-1&cameraId=cam1');
+    expect(notificationTarget({ eventId: 12, cameraId: 'cam1' })).toBeNull();
+    expect(openNotificationTarget({ eventId, cameraId: 'cam1' }, navigate)).toBe(true);
+    expect(navigate).toHaveBeenCalledWith(`/events?eventId=${eventId}&cameraId=cam1`);
     expect(openNotificationTarget({}, navigate)).toBe(false);
   });
 });
