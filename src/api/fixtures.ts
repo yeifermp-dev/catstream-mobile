@@ -13,7 +13,7 @@ import type {
 export const fixtureLabels = ['label-a', 'label-b', 'label-c'];
 
 const FIXTURE_SNAPSHOT_JPEG =
-  '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRETDxQREA8OEhYRExQVFRUVCwwXGBYUGBQVFRX/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAAEAAQAAPwD7/9k=';
+  '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAUDBAQEAwUEBAQFBQUGBwwIBwcHBw8LCwkMEQ8SEhEPERETFhwXExQaFRERGCEYGh0dHx8fExciJCIeJBweHx7/2wBDAQUFBQcGBw4ICA4eFBEUHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh7/wAARCAAIAAgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDzeiiiv0U+NP/Z';
 
 export const fixtureHealth: HealthResponse = {
   status: 'ok',
@@ -173,6 +173,13 @@ function correctionFromSubmission(body: CorrectionSubmission): EventCorrection {
 }
 
 export function createFixtureApi(): Api {
+  const corrections = new Map<string, EventCorrection>();
+
+  function saved(event: EventRecord): EventRecord {
+    const correction = corrections.get(event.id);
+    return correction ? { ...event, correction } : event;
+  }
+
   return {
     async getHealth() {
       return fixtureHealth;
@@ -181,10 +188,10 @@ export function createFixtureApi(): Api {
       return fixtureCameras;
     },
     async getEvents(query) {
-      return filterEvents(fixtureEvents, query);
+      return filterEvents(fixtureEvents, query).map(saved);
     },
     async getEvent(id) {
-      return fixtureEvent(id, 'GET');
+      return saved(fixtureEvent(id, 'GET'));
     },
     async getLabels() {
       return { labels: [...fixtureLabels] };
@@ -198,7 +205,9 @@ export function createFixtureApi(): Api {
     },
     async putEventCorrection(id, body) {
       fixtureEvent(id, 'PUT');
-      return correctionFromSubmission(body);
+      const correction = correctionFromSubmission(body);
+      corrections.set(id, correction);
+      return correction;
     },
     async getDailyStats(query) {
       return {

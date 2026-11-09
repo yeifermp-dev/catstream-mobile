@@ -1,4 +1,4 @@
-import { filterEvents, fixtureCameras, fixtureEvents } from '../src/api/fixtures';
+import { createFixtureApi, filterEvents, fixtureCameras, fixtureEvents } from '../src/api/fixtures';
 
 describe('fixture events', () => {
   it('returns the newest page and treats before as exclusive', () => {
@@ -26,6 +26,27 @@ describe('fixture events', () => {
     const rows = filterEvents(fixtureEvents, { cameraId: 'cam0' });
     expect(rows.length).toBeGreaterThan(0);
     expect(rows.every((event) => event.activity === 'present')).toBe(true);
+  });
+
+  it('keeps a submitted correction on that fixture client only', async () => {
+    const eventId = fixtureEvents.find((event) => event.hasSnapshot)?.id;
+    if (typeof eventId !== 'string') {
+      throw new Error('Fixture event id must be a string.');
+    }
+
+    const api = createFixtureApi();
+    const other = createFixtureApi();
+    const before = await api.getEvent(eventId);
+    const saved = await api.putEventCorrection(eventId, { label: 'label-c' });
+
+    expect(saved).toEqual({
+      label: 'label-c',
+      status: 'labeled',
+      updatedAt: '2026-11-04T18:00:00.000Z',
+    });
+    expect((await api.getEvent(eventId)).correction).toEqual(saved);
+    expect((await api.getEvents()).find((event) => event.id === eventId)?.correction).toEqual(saved);
+    expect((await other.getEvent(eventId)).correction).toEqual(before.correction);
   });
 
   it('uses placeholder cat names', () => {
