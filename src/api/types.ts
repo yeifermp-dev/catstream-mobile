@@ -95,6 +95,20 @@ export interface PushTokenRegistration {
   platform: PushPlatform;
 }
 
+export type WebPushPublicKey =
+  | { enabled: true; publicKey: string }
+  | { enabled: false };
+
+/** PushSubscription.toJSON() fields the web push API stores. */
+export interface WebPushSubscription {
+  endpoint: string;
+  expirationTime: number | null;
+  keys: {
+    p256dh: string;
+    auth: string;
+  };
+}
+
 export interface Api {
   getHealth(): Promise<HealthResponse>;
   getCameras(): Promise<Camera[]>;
@@ -110,4 +124,7 @@ export interface Api {
   getDailyStats(query: DailyQuery): Promise<DailyStats>;
   registerPushToken(body: PushTokenRegistration): Promise<void>;
   deletePushToken(token: string): Promise<void>;
+  getWebPushPublicKey(): Promise<WebPushPublicKey>;
+  registerWebPushSubscription(body: WebPushSubscription): Promise<void>;
+  deleteWebPushSubscription(endpoint: string): Promise<void>;
 }

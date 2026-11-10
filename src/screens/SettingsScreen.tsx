@@ -10,6 +10,7 @@ import { Screen } from '../components/Screen';
 import { acquireDevicePushToken } from '../notifications/devicePush';
 import { readPushPreference, writePushPreference } from '../notifications/preference';
 import { syncPushRegistration } from '../notifications/push';
+import { WebNotificationsCard } from '../notifications/WebNotificationsCard';
 import { colors, space } from '../theme';
 
 export function SettingsScreen() {
@@ -107,9 +108,7 @@ export function SettingsScreen() {
     <Screen title="Settings" subtitle="Sign-in and notifications">
       <View style={styles.content}>
         {Platform.OS === 'web' ? (
-          <Text style={styles.body}>
-            This site uses the browser session. Push notifications are not available on web.
-          </Text>
+          <WebNotificationsCard />
         ) : (
           <>
             <View style={styles.card}>

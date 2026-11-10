@@ -51,6 +51,7 @@ const config: ExpoConfig = {
     favicon: './assets/favicon.png',
     bundler: 'metro',
     output: 'single',
+    themeColor: '#101214',
   },
 };
 

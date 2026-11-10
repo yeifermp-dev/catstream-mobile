@@ -8,6 +8,7 @@ import type { PushPlatform } from '../api/types';
 import { acquireDevicePushToken } from './devicePush';
 import { readPushPreference, writePushPreference } from './preference';
 import { openNotificationTarget, syncPushRegistration } from './push';
+import { listenForWebPushOpen } from './webPushBrowser';
 
 type NotificationResponse = {
   notification: { request: { content: { data: unknown } } };
@@ -31,6 +32,13 @@ type NotificationsModule = {
 
 export function NotificationBridge(): null {
   const router = useRouter();
+
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    return listenForWebPushOpen((path) => {
+      router.push(path as never);
+    });
+  }, [router]);
 
   useEffect(() => {
     if (Platform.OS === 'web') return;

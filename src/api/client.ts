@@ -6,7 +6,7 @@ import { encodeBase64 } from './bytes';
 import { fixturesEnabled, getConfiguredApiBaseUrl } from './config';
 import { readCorrection, readEvent, readEvents, readLabels } from './eventJson';
 import { createFixtureApi } from './fixtures';
-import type { Api, DailyQuery, EventsQuery } from './types';
+import type { Api, DailyQuery, EventsQuery, WebPushPublicKey } from './types';
 import { buildRequestTarget } from './url';
 
 export class ApiError extends Error {
@@ -120,7 +120,31 @@ export function createHttpApi(options: HttpApiOptions = {}): Api {
     registerPushToken: (body) => request('/api/push/tokens', undefined, { method: 'POST', body }),
     deletePushToken: (token) =>
       request(`/api/push/tokens/${encodeURIComponent(token)}`, undefined, { method: 'DELETE' }),
+    getWebPushPublicKey: async () => {
+      try {
+        return parseWebPushPublicKey(await request<unknown>('/api/push/web/vapid-public-key'));
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) return { enabled: false };
+        throw error;
+      }
+    },
+    registerWebPushSubscription: (body) =>
+      request('/api/push/web/subscriptions', undefined, { method: 'POST', body }),
+    deleteWebPushSubscription: (endpoint) =>
+      request('/api/push/web/subscriptions', undefined, { method: 'DELETE', body: { endpoint } }),
   };
+}
+
+export function parseWebPushPublicKey(body: unknown): WebPushPublicKey {
+  if (!body || typeof body !== 'object') {
+    throw new Error('Web push public key is missing');
+  }
+  const record = body as { enabled?: unknown; publicKey?: unknown };
+  if (record.enabled === false) return { enabled: false };
+  if (typeof record.publicKey === 'string' && record.publicKey.trim()) {
+    return { enabled: true, publicKey: record.publicKey.trim() };
+  }
+  throw new Error('Web push public key is missing');
 }
 
 function eventPath(id: string): string {
