@@ -73,7 +73,7 @@ The access proxy must allow these same-origin requests with the session cookie a
 - `POST /api/push/web/subscriptions`
 - `DELETE /api/push/web/subscriptions`
 
-To test native push: install a development build on a device, sign in, enable notifications, and have the API send an Expo push whose data is `{ "eventId": "evt-1", "cameraId": "cam1" }`.
+To test native push: install a development build on a device, sign in, enable notifications, and have the API send an Expo push whose data is `{ "eventId": "11111111-2222-4333-8444-555555555555", "cameraId": "cam1" }`.
 
 To test web push on an iPhone (iOS 16.4 or later, HTTPS): open the site in Safari and sign in through the access proxy. Settings shows the Home Screen hint. Use Share, then Add to Home Screen, and open Catstream from the Home Screen. In Settings, tap Enable notifications and allow the prompt. A web push whose `url` is `/events` should focus that page. Disable notifications removes the browser subscription and deletes it on the API. Firefox on Android can enable notifications from the browser tab; it does not need the Home Screen step.
 
@@ -125,23 +125,32 @@ Types live in `src/api/types.ts`. The client calls:
 - `GET /health`
 - `GET /api/cameras`
 - `GET /api/events?limit=50&before=<ISO>&cameraId=<id>`
+- `GET /api/events/{id}`
+- `GET /api/events/{id}/snapshot` for the saved frame (`image/jpeg`)
+- `GET /api/labels`
+- `PUT /api/events/{id}/correction`
 - `GET /api/stats/daily?date=YYYY-MM-DD&tz=<IANA>`
 - `GET /api/video/{cameraId}/{path}` for the HLS playlist and segments
 
 Assumptions coded here, so the API can match them:
 
 - Responses are JSON, camelCase. A non-2xx status is an error. `/health` with `status: "degraded"` is still HTTP 200.
-- `confidence` is a fraction from 0 to 1, or null.
+- Event `id` is an opaque UUID string. The app does not parse it as a number. Route params, query params, and `/api/events/{id}` paths keep that string unchanged.
+- `confidence` and `snapshotConfidence` are fractions from 0 to 1, or null.
 - Events are newest `startedAt` first. `before` is exclusive.
 - `hlsUrl` is relative to the API origin, and every playlist entry stays under `/api/video/`. The player rejects any other host.
 - Daily `cats` is the full set to display. Names are not hard-coded in the app.
-- The app shows `activity` and `cat`. It does not display `label`.
+- The events list shows `activity` and `cat`. Event detail shows `predictedLabel` and `snapshotConfidence` for the saved frame.
+- Event payloads include `predictedLabel`, `snapshotConfidence`, `hasSnapshot`, and `correction` (`{ label, status, updatedAt }` or null). `status` is `labeled`, `skip`, or `unclear`. A labeled correction has a label; skip and unclear have `label: null`. The same new fields may arrive in snake_case (`predicted_label`, `snapshot_confidence`, `has_snapshot`, `updated_at`); the client accepts either spelling. `snapshot_path` is never read.
+- `GET /api/labels` returns `{ "labels": [ ... ] }` in model order. The picker renders that array. Skip and Unclear are statuses, not entries in that list.
+- `PUT /api/events/{id}/correction` sends exactly `{ "label": "<one of labels>" }` or `{ "status": "skip" | "unclear" }` and returns the correction object.
+- `GET /api/events/{id}/snapshot` is fetched with the same auth and credentials as JSON. The image view does not request that URL on its own.
 - Camera `kind` may be `food`, `water`, or `room`. Any other value is shown as a generic camera. The list renders every camera the API returns.
 - Activity `present` is shown as presence. Daily stats only show eating and drinking counts.
 
 ## Auth
 
-Every JSON call and every video request goes through `getAuthHeaders()` in `src/api/auth.ts`. A configured absolute origin uses `credentials: 'include'`. Same-origin web uses `credentials: 'same-origin'` for JSON, and the player loads a relative playlist so media cookies go to the page origin. Web does not add an access token. Native adds `Authorization: Bearer` after sign-in.
+Every JSON call, snapshot fetch, and video request goes through `getAuthHeaders()` in `src/api/auth.ts`. A configured absolute origin uses `credentials: 'include'`. Same-origin web uses `credentials: 'same-origin'` for JSON, and the player loads a relative playlist so media cookies go to the page origin. Web does not add an access token. Native adds `Authorization: Bearer` after sign-in.
 
 Native sign-in uses Cloudflare Access Managed OAuth (authorization code and PKCE) through `expo-web-browser` and `expo-auth-session`. The opaque access token and refresh token are stored in `expo-secure-store`. The system browser does not share its cookie jar with the app, so the `CF_Authorization` cookie cannot be copied into `cf-access-token`. Managed OAuth tokens are opaque and are sent as `Authorization: Bearer`. `cf-access-token` is the header for the JWT returned by `cloudflared access login`, and it is the wrong header for this token. No service token is shipped in the bundle.
 

@@ -10,7 +10,7 @@ type RefreshControlMock = {
 };
 
 const eating: EventRecord = {
-  id: 'evt-a',
+  id: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeee1',
   cameraId: 'cam1',
   label: 'eat',
   cat: 'cat-a',
@@ -18,10 +18,14 @@ const eating: EventRecord = {
   confidence: 0.92,
   startedAt: '2026-11-04T15:10:00.000Z',
   endedAt: null,
+  predictedLabel: 'label-a',
+  snapshotConfidence: 0.92,
+  hasSnapshot: true,
+  correction: null,
 };
 
 const drinking: EventRecord = {
-  id: 'evt-b',
+  id: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeee2',
   cameraId: 'cam2',
   label: 'drink',
   cat: 'cat-b',
@@ -29,6 +33,10 @@ const drinking: EventRecord = {
   confidence: 0.5,
   startedAt: '2026-11-04T14:00:00.000Z',
   endedAt: null,
+  predictedLabel: 'label-b',
+  snapshotConfidence: 0.5,
+  hasSnapshot: false,
+  correction: null,
 };
 
 describe('EventsScreen', () => {
@@ -73,8 +81,11 @@ describe('EventsScreen', () => {
 
   it('shows the event id from a notification', async () => {
     await render(
-      <EventsScreen api={createFixtureApi()} focus={{ eventId: 'evt-9', cameraId: 'cam1' }} />,
+      <EventsScreen
+        api={createFixtureApi()}
+        focus={{ eventId: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeee9', cameraId: 'cam1' }}
+      />,
     );
-    expect(await screen.findByText('Notification evt-9')).toBeTruthy();
+    expect(await screen.findByText('Notification aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeee9')).toBeTruthy();
   });
 });

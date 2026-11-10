@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react';
-import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import { getApi } from '../api/client';
 import { formatActivity, formatConfidence, formatWhen } from '../api/format';
@@ -25,9 +25,11 @@ type EventsPayload = {
 export function EventsScreen({
   api,
   focus,
+  onOpenEvent,
 }: {
   api?: Api;
   focus?: { eventId?: string; cameraId?: string };
+  onOpenEvent?: (eventId: string) => void;
 }) {
   const client = useMemo(() => api ?? getApi(), [api]);
   const load = useCallback(async (): Promise<EventsPayload> => {
@@ -66,7 +68,11 @@ export function EventsScreen({
           contentContainerStyle={styles.content}
           ListEmptyComponent={<Text style={styles.empty}>No events yet.</Text>}
           renderItem={({ item }) => (
-            <EventRow event={item} cameras={resource.data?.cameras ?? []} />
+            <EventRow
+              event={item}
+              cameras={resource.data?.cameras ?? []}
+              onPress={() => onOpenEvent?.(item.id)}
+            />
           )}
         />
       </ResourceBody>
@@ -74,12 +80,25 @@ export function EventsScreen({
   );
 }
 
-function EventRow({ event, cameras }: { event: EventRecord; cameras: Camera[] }) {
+function EventRow({
+  event,
+  cameras,
+  onPress,
+}: {
+  event: EventRecord;
+  cameras: Camera[];
+  onPress: () => void;
+}) {
   const camera = cameras.find((item) => item.id === event.cameraId);
   const color = ACTIVITY_COLOR[event.activity] ?? colors.muted;
 
   return (
-    <View style={styles.row}>
+    <Pressable
+      testID={`event-row-${event.id}`}
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [styles.row, pressed ? styles.rowPressed : null]}
+    >
       <View style={styles.timeCol}>
         <Text style={styles.time}>{formatWhen(event.startedAt)}</Text>
         <Text style={styles.camera}>{camera?.name ?? event.cameraId}</Text>
@@ -91,7 +110,8 @@ function EventRow({ event, cameras }: { event: EventRecord; cameras: Camera[] })
         <Text style={styles.cat}>{event.cat ?? 'No cat'}</Text>
       </View>
       <Text style={styles.confidence}>{formatConfidence(event.confidence)}</Text>
-    </View>
+      <Text style={styles.chevron}>›</Text>
+    </Pressable>
   );
 }
 
@@ -123,6 +143,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+  },
+  rowPressed: {
+    opacity: 0.7,
   },
   timeCol: {
     width: 108,
@@ -163,5 +186,10 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
     minWidth: 40,
     textAlign: 'right',
+  },
+  chevron: {
+    color: colors.muted,
+    fontSize: 22,
+    lineHeight: 22,
   },
 });

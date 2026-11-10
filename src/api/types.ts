@@ -24,8 +24,23 @@ export interface Camera {
 
 export type Activity = 'eating' | 'drinking' | 'present' | 'human' | 'empty';
 
+/**
+ * Event id from the API. It is an opaque UUID string.
+ * Do not parse it with Number, parseInt, or BigInt.
+ */
+export type EventId = string;
+
+export type CorrectionStatus = 'labeled' | 'skip' | 'unclear';
+
+export interface EventCorrection {
+  /** Set when status is labeled. Null for skip and unclear. */
+  label: string | null;
+  status: CorrectionStatus;
+  updatedAt: string;
+}
+
 export interface EventRecord {
-  id: string;
+  id: EventId;
   cameraId: string;
   label: string;
   cat: string | null;
@@ -34,7 +49,20 @@ export interface EventRecord {
   confidence: number | null;
   startedAt: string;
   endedAt: string | null;
+  /** Raw model label for the saved frame, or null when the event has none. */
+  predictedLabel: string | null;
+  /** Confidence of the saved frame, from 0 to 1, or null. */
+  snapshotConfidence: number | null;
+  hasSnapshot: boolean;
+  correction: EventCorrection | null;
 }
+
+export interface LabelsResponse {
+  labels: string[];
+}
+
+/** PUT /api/events/{id}/correction. Exactly one of these shapes. */
+export type CorrectionSubmission = { label: string } | { status: 'skip' | 'unclear' };
 
 export interface EventsQuery {
   limit?: number;
@@ -85,6 +113,14 @@ export interface Api {
   getHealth(): Promise<HealthResponse>;
   getCameras(): Promise<Camera[]>;
   getEvents(query?: EventsQuery): Promise<EventRecord[]>;
+  getEvent(id: EventId): Promise<EventRecord>;
+  getLabels(): Promise<LabelsResponse>;
+  /**
+   * JPEG for the saved frame, fetched with the same auth as other API calls.
+   * Resolves to a data URI so the image view does not issue its own request.
+   */
+  getEventSnapshot(id: EventId): Promise<string>;
+  putEventCorrection(id: EventId, body: CorrectionSubmission): Promise<EventCorrection>;
   getDailyStats(query: DailyQuery): Promise<DailyStats>;
   registerPushToken(body: PushTokenRegistration): Promise<void>;
   deletePushToken(token: string): Promise<void>;
