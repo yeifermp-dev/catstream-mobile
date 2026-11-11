@@ -23,9 +23,6 @@ npx expo start
 | --- | --- | --- |
 | `EXPO_PUBLIC_API_BASE_URL` | Origin of catstream-api. | Web: same origin. Native: not configured. |
 | `EXPO_PUBLIC_USE_FIXTURES` | Serve the screens from `src/api/fixtures.ts` instead of the network. | `false` |
-| `EXPO_PUBLIC_ENTRA_TENANT_ID` | Entra tenant id for the web SPA. | Entra stays off. |
-| `EXPO_PUBLIC_ENTRA_CLIENT_ID` | Entra SPA client id. | Entra stays off. |
-| `EXPO_PUBLIC_ENTRA_API_SCOPE` | API scope, shaped like `api://<api-id>/CatStream.Access`. | Entra stays off. |
 
 On web, empty means the app is served by catstream-api on the same origin. JSON calls use relative paths (`/health`, `/api/...`) with `credentials: 'same-origin'`, so cookies are sent. HLS playlists stay relative (`/api/video/...`) and resolve against `window.location.origin`. The player accepts that origin and rejects any other host. `hls.js` loads the relative playlist with `xhr.withCredentials`, and Safari plays the same relative URL, so relative segment URLs stay on the page origin and cookies are sent.
 
@@ -149,18 +146,14 @@ Assumptions coded here, so the API can match them:
 - Event payloads include `predictedLabel`, `snapshotConfidence`, `hasSnapshot`, and `correction` (`{ label, status, updatedAt }` or null). `status` is `labeled`, `skip`, or `unclear`. A labeled correction has a label; skip and unclear have `label: null`. The same new fields may arrive in snake_case (`predicted_label`, `snapshot_confidence`, `has_snapshot`, `updated_at`); the client accepts either spelling. `snapshot_path` is never read.
 - `GET /api/labels` returns `{ "labels": [ ... ] }` in model order. The picker renders that array. Skip and Unclear are statuses, not entries in that list.
 - `PUT /api/events/{id}/correction` sends exactly `{ "label": "<one of labels>" }` or `{ "status": "skip" | "unclear" }` and returns the correction object.
-- `GET /api/events/{id}/snapshot` is fetched with the same auth and credentials as JSON. The bytes become a blob URL. The image view does not request that URL on its own.
+- `GET /api/events/{id}/snapshot` is fetched with the same auth and credentials as JSON. The image view does not request that URL on its own.
 - Deleting one event treats HTTP 404 as already deleted. Delete all uses the integer `deleted` count from the response. The confirmation includes that loaded count only when the page is the full set.
 - Camera `kind` may be `food`, `water`, or `room`. Any other value is shown as a generic camera. The list renders every camera the API returns.
 - Activity `present` is shown as presence. Daily stats only show eating and drinking counts.
 
 ## Auth
 
-Every JSON call, snapshot fetch, push subscription, and video request goes through `getAuthHeaders()` in `src/api/auth.ts`. A configured absolute origin uses `credentials: 'include'`. Same-origin web uses `credentials: 'same-origin'` for JSON, and the player loads a relative playlist so media cookies go to the page origin. Cookies still flow when Entra is on.
-
-When `EXPO_PUBLIC_ENTRA_TENANT_ID`, `EXPO_PUBLIC_ENTRA_CLIENT_ID`, and `EXPO_PUBLIC_ENTRA_API_SCOPE` are all non-empty, the web app signs in with Microsoft Entra (authorization code and PKCE) through `@azure/msal-browser`. The cache is `sessionStorage`, so it ends when the tab closes. The redirect URI is `window.location.origin`. Register that origin, and `http://localhost:8081` for local dev. API calls send `Authorization: Bearer` and, on a 401, retry once after a forced token refresh. Native builds do not load MSAL. If any of the three values is empty, web keeps today's Cloudflare Access cookie behavior and does not add a bearer token.
-
-The service worker only displays notifications. It does not call the API. Push subscription create and delete stay in the page, so they use the same bearer as other API calls.
+Every JSON call, snapshot fetch, and video request goes through `getAuthHeaders()` in `src/api/auth.ts`. A configured absolute origin uses `credentials: 'include'`. Same-origin web uses `credentials: 'same-origin'` for JSON, and the player loads a relative playlist so media cookies go to the page origin. Web does not add an access token. Native adds `Authorization: Bearer` after sign-in.
 
 Native sign-in uses Cloudflare Access Managed OAuth (authorization code and PKCE) through `expo-web-browser` and `expo-auth-session`. The opaque access token and refresh token are stored in `expo-secure-store`. The system browser does not share its cookie jar with the app, so the `CF_Authorization` cookie cannot be copied into `cf-access-token`. Managed OAuth tokens are opaque and are sent as `Authorization: Bearer`. `cf-access-token` is the header for the JWT returned by `cloudflared access login`, and it is the wrong header for this token. No service token is shipped in the bundle.
 
@@ -179,10 +172,9 @@ Cloudflare Access normally proves a browser session with the `CF_Authorization` 
 
 What each player can actually send:
 
-- Android and iOS use `expo-video`. `VideoSource.headers` is passed through, and this app sets it from `getAuthHeaders()`. Confirm on a device that both the playlist and the segment requests keep those headers. HLS stacks have dropped headers on follow-up requests before. Native Entra sign-in is not in this build.
-- Chrome, Firefox, and Edge use `hls.js`. `xhrSetup` and `fetchSetup` call `applyAuthHeaders()`, which reads `getAuthHeaders()`, and send cookies (`withCredentials` / `credentials: 'include'`). Playlist and segment requests both get `Authorization` when an Entra token is cached. That path needs CORS on `/api/video/*`.
-- Safari plays HLS natively. A media element cannot set `Authorization`. The player appends `access_token` to the playlist URL and sets `crossorigin="use-credentials"` so the Access cookie can still be sent. Segment requests stay authorized only when the API copies `access_token` onto the segment URIs it writes into the playlist. Without that, Safari can load the playlist and then fail the segments.
-- Snapshots are fetched with the bearer token and shown from a blob URL. The screen revokes that URL when the image is replaced or the screen closes. An `<img>` request is not used, because it cannot set `Authorization`.
+- Android and iOS use `expo-video`. `VideoSource.headers` is passed through, and this app sets it from `getAuthHeaders()`. Confirm on a device that both the playlist and the segment requests keep those headers. HLS stacks have dropped headers on follow-up requests before.
+- Web browsers other than Safari use `hls.js`. `xhrSetup` calls `applyAuthHeaders()`, which reads `getAuthHeaders()`, and sets `xhr.withCredentials = true`. That path needs CORS on `/api/video/*`.
+- Safari plays HLS natively. A media element cannot set `Authorization`, `cf-access-token`, or the Access service-token headers. The player sets `crossorigin="use-credentials"` so the element can send the Access cookie. That also requires credentialed CORS (`Access-Control-Allow-Origin` set to the web app origin, not `*`, and `Access-Control-Allow-Credentials: true`). Without an Access cookie already stored for the API host, Safari will not play.
 
 Recommended next step, still without putting a secret in this repo: sign the person in with Microsoft Entra through Cloudflare Access (later, `expo-auth-session`) and keep the short-lived Access token in memory. `getAuthHeaders()` should then return `cf-access-token: <token>` for both `fetch` and the video players. Access already accepts that header from non-browser clients. The token expires with the Access session and is tied to a user.
 

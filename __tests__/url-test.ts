@@ -1,5 +1,5 @@
 import { MISSING_API_BASE_URL } from '../src/api/config';
-import { appendAccessToken, buildApiUrl, buildRequestTarget, resolveVideoUrl, VideoUrlError } from '../src/api/url';
+import { buildApiUrl, buildRequestTarget, resolveVideoUrl, VideoUrlError } from '../src/api/url';
 
 const base = 'https://api.example.com';
 
@@ -13,13 +13,6 @@ describe('API urls', () => {
     expect(url.searchParams.get('limit')).toBe('50');
     expect(url.searchParams.has('before')).toBe(false);
     expect(url.searchParams.has('cameraId')).toBe(false);
-  });
-
-  it('appends an access token for players that cannot set headers', () => {
-    const playlist = '/api/video/cam1/index.m3u8';
-    expect(appendAccessToken(playlist, null)).toBe(playlist);
-    expect(appendAccessToken(playlist, 'token a')).toBe(`${playlist}?access_token=token%20a`);
-    expect(appendAccessToken(`${playlist}?x=1`, 'tok')).toBe(`${playlist}?x=1&access_token=tok`);
   });
 
   it('resolves a relative HLS proxy path against the API', () => {

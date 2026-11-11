@@ -1,6 +1,6 @@
 /* global self */
-// Push and notification clicks only. There is no fetch handler.
-// Subscription registration stays in the page so it can send the bearer token.
+// Push and notification clicks only. There is no fetch handler, so /api stays
+// on the network and keeps the access cookie.
 
 self.addEventListener('push', (event) => {
   const payload = readPayload(event);
