@@ -127,6 +127,19 @@ function pathOnly(value: string): string {
   return query === -1 ? value : value.slice(0, query);
 }
 
+/**
+ * Safari's native HLS element cannot set Authorization. The API accepts
+ * access_token on /api/video/* for that case. hls.js should keep using headers.
+ */
+export function appendAccessToken(url: string, token: string | null): string {
+  if (!token) return url;
+  const hashAt = url.indexOf('#');
+  const hash = hashAt === -1 ? '' : url.slice(hashAt);
+  const withoutHash = hashAt === -1 ? url : url.slice(0, hashAt);
+  const joiner = withoutHash.includes('?') ? '&' : '?';
+  return `${withoutHash}${joiner}access_token=${encodeURIComponent(token)}${hash}`;
+}
+
 function withQuery(path: string, query?: Query): string {
   const params = new URLSearchParams();
   appendQuery(params, query);
