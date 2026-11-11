@@ -9,6 +9,12 @@ import type { AccessSession } from './accessFlow';
 const NO_AUTH_HEADERS: Record<string, string> = {};
 
 let session: AccessSession | null = null;
+let entraAccessToken: string | null = null;
+
+/** Latest Entra access token for sync callers such as the video player. */
+export function rememberEntraAccessToken(token: string | null): void {
+  entraAccessToken = token && token.length > 0 ? token : null;
+}
 
 export function rememberAccessSession(next: AccessSession | null): void {
   session = next;
@@ -19,8 +25,16 @@ export function currentAccessSession(): AccessSession | null {
 }
 
 export function getAuthHeaders(): Record<string, string> {
+  if (entraAccessToken) return { Authorization: `Bearer ${entraAccessToken}` };
   if (!session?.accessToken) return NO_AUTH_HEADERS;
   return { Authorization: `Bearer ${session.accessToken}` };
+}
+
+export function bearerToken(headers: Record<string, string>): string | null {
+  const value = headers.Authorization ?? headers.authorization;
+  if (!value) return null;
+  const match = /^Bearer\s+(\S+)$/i.exec(value.trim());
+  return match?.[1] ?? null;
 }
 
 export type HeaderSink = {

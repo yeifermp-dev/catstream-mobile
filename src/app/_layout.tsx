@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 import { Tabs } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
+import { EntraGate } from '../auth/EntraGate';
 import { NotificationBridge } from '../notifications/NotificationBridge';
 import { colors } from '../theme';
 
@@ -15,7 +16,7 @@ export default function RootLayout() {
   }, []);
 
   return (
-    <>
+    <EntraGate>
       <StatusBar style="light" />
       <NotificationBridge />
       <Tabs
@@ -43,6 +44,6 @@ export default function RootLayout() {
         <Tabs.Screen name="today" options={{ title: 'Today' }} />
         <Tabs.Screen name="settings" options={{ title: 'Settings' }} />
       </Tabs>
-    </>
+    </EntraGate>
   );
 }
