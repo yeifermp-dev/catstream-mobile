@@ -1,3 +1,4 @@
+import { ApiError } from './apiError';
 import type {
   Api,
   Camera,
@@ -149,12 +150,8 @@ export function filterEvents(events: EventRecord[], query: EventsQuery = {}): Ev
   return rows.slice(0, limit);
 }
 
-function fixtureEvent(id: string, method: string): EventRecord {
-  const event = fixtureEvents.find((item) => item.id === id);
-  if (!event) {
-    throw new Error(`${method} /api/events/${encodeURIComponent(id)} failed (404)`);
-  }
-  return event;
+function missingEvent(method: string, id: string): ApiError {
+  return new ApiError(404, `/api/events/${encodeURIComponent(id)}`, method);
 }
 
 function correctionFromSubmission(body: CorrectionSubmission): EventCorrection {
@@ -174,6 +171,13 @@ function correctionFromSubmission(body: CorrectionSubmission): EventCorrection {
 
 export function createFixtureApi(): Api {
   const corrections = new Map<string, EventCorrection>();
+  let events = fixtureEvents.map((event) => ({ ...event }));
+
+  function findEvent(id: string, method: string): EventRecord {
+    const event = events.find((item) => item.id === id);
+    if (!event) throw missingEvent(method, id);
+    return event;
+  }
 
   function saved(event: EventRecord): EventRecord {
     const correction = corrections.get(event.id);
@@ -188,26 +192,37 @@ export function createFixtureApi(): Api {
       return fixtureCameras;
     },
     async getEvents(query) {
-      return filterEvents(fixtureEvents, query).map(saved);
+      return filterEvents(events, query).map(saved);
     },
     async getEvent(id) {
-      return saved(fixtureEvent(id, 'GET'));
+      return saved(findEvent(id, 'GET'));
     },
     async getLabels() {
       return { labels: [...fixtureLabels] };
     },
     async getEventSnapshot(id) {
-      const event = fixtureEvent(id, 'GET');
+      const event = findEvent(id, 'GET');
       if (!event.hasSnapshot) {
-        throw new Error(`GET /api/events/${encodeURIComponent(id)}/snapshot failed (404)`);
+        throw new ApiError(404, `/api/events/${encodeURIComponent(id)}/snapshot`, 'GET');
       }
       return `data:image/jpeg;base64,${FIXTURE_SNAPSHOT_JPEG}`;
     },
     async putEventCorrection(id, body) {
-      fixtureEvent(id, 'PUT');
+      findEvent(id, 'PUT');
       const correction = correctionFromSubmission(body);
       corrections.set(id, correction);
       return correction;
+    },
+    async deleteEvent(id) {
+      findEvent(id, 'DELETE');
+      events = events.filter((event) => event.id !== id);
+      corrections.delete(id);
+    },
+    async deleteAllEvents() {
+      const deleted = events.length;
+      events = [];
+      corrections.clear();
+      return { deleted };
     },
     async getDailyStats(query) {
       return {

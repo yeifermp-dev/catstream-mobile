@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { isNotFound } from '../api/apiError';
 import { getApi } from '../api/client';
 import { formatConfidence, formatWhen } from '../api/format';
 import type { Api, CorrectionSubmission, EventCorrection, EventRecord } from '../api/types';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Screen } from '../components/Screen';
 import { colors, space } from '../theme';
+import { notifyEventsChanged } from './eventListSync';
 import { ResourceBody } from './ResourceBody';
 
 type Choice =
@@ -81,6 +84,8 @@ export function EventDetailScreen({
   const [snapshot, setSnapshot] = useState<SnapshotState>({ status: 'idle' });
   const [snapshotAttempt, setSnapshotAttempt] = useState(0);
   const [submitting, setSubmitting] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const requestId = useRef(0);
@@ -151,7 +156,7 @@ export function EventDetailScreen({
   }, []);
 
   const onSubmit = useCallback(() => {
-    if (!ready || !choice || submitting) return;
+    if (!ready || !choice || submitting || deleting) return;
     const body = submissionFor(choice);
     setSubmitting(true);
     setSubmitError(null);
@@ -171,9 +176,32 @@ export function EventDetailScreen({
       .finally(() => {
         setSubmitting(false);
       });
-  }, [choice, client, ready, submitting]);
+  }, [choice, client, deleting, ready, submitting]);
 
-  const canSubmit = choice != null && !submitting;
+  const confirmDelete = useCallback(() => {
+    if (!ready || deleting) return;
+    const id = ready.event.id;
+    setDeleting(true);
+    setSubmitError(null);
+    void client
+      .deleteEvent(id)
+      .then(() => {
+        notifyEventsChanged();
+        onBack?.();
+      })
+      .catch((error: unknown) => {
+        if (isNotFound(error)) {
+          notifyEventsChanged();
+          onBack?.();
+          return;
+        }
+        setSubmitError(messageFrom(error, 'Could not delete the event.'));
+        setDeleting(false);
+        setConfirmingDelete(false);
+      });
+  }, [client, deleting, onBack, ready]);
+
+  const canSubmit = choice != null && !submitting && !deleting;
 
   return (
     <Screen
@@ -284,6 +312,17 @@ export function EventDetailScreen({
                 </Text>
               ) : null}
               <Pressable
+                testID="delete-event"
+                accessibilityRole="button"
+                accessibilityLabel="Delete event"
+                accessibilityState={{ disabled: deleting || submitting }}
+                disabled={deleting || submitting}
+                onPress={() => setConfirmingDelete(true)}
+                style={[styles.delete, deleting || submitting ? styles.submitDisabled : null]}
+              >
+                <Text style={styles.deleteText}>{deleting ? 'Deleting…' : 'Delete event'}</Text>
+              </Pressable>
+              <Pressable
                 testID="correction-submit"
                 accessibilityRole="button"
                 accessibilityState={{ disabled: !canSubmit }}
@@ -296,6 +335,17 @@ export function EventDetailScreen({
                 </Text>
               </Pressable>
             </View>
+            <ConfirmDialog
+              visible={confirmingDelete}
+              title="Delete event"
+              message="Delete this event? This can't be undone."
+              confirmLabel="Delete"
+              busy={deleting}
+              onCancel={() => {
+                if (!deleting) setConfirmingDelete(false);
+              }}
+              onConfirm={confirmDelete}
+            />
           </View>
         ) : null}
       </ResourceBody>
@@ -497,5 +547,17 @@ const styles = StyleSheet.create({
   },
   submitTextDisabled: {
     color: colors.muted,
+  },
+  delete: {
+    borderWidth: 1,
+    borderColor: colors.danger,
+    borderRadius: 12,
+    alignItems: 'center',
+    paddingVertical: 12,
+  },
+  deleteText: {
+    color: colors.danger,
+    fontSize: 16,
+    fontWeight: '700',
   },
 });

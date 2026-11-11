@@ -129,6 +129,8 @@ Types live in `src/api/types.ts`. The client calls:
 - `GET /api/events/{id}/snapshot` for the saved frame (`image/jpeg`)
 - `GET /api/labels`
 - `PUT /api/events/{id}/correction`
+- `DELETE /api/events/{id}` removes one event (204, or 404 when it is already gone)
+- `DELETE /api/events?confirm=all` removes every event and returns `{ "deleted": n }`. Without `confirm=all` the API responds 400. This client always sends that query.
 - `GET /api/stats/daily?date=YYYY-MM-DD&tz=<IANA>`
 - `GET /api/video/{cameraId}/{path}` for the HLS playlist and segments
 
@@ -145,6 +147,7 @@ Assumptions coded here, so the API can match them:
 - `GET /api/labels` returns `{ "labels": [ ... ] }` in model order. The picker renders that array. Skip and Unclear are statuses, not entries in that list.
 - `PUT /api/events/{id}/correction` sends exactly `{ "label": "<one of labels>" }` or `{ "status": "skip" | "unclear" }` and returns the correction object.
 - `GET /api/events/{id}/snapshot` is fetched with the same auth and credentials as JSON. The image view does not request that URL on its own.
+- Deleting one event treats HTTP 404 as already deleted. Delete all uses the integer `deleted` count from the response. The confirmation includes that loaded count only when the page is the full set.
 - Camera `kind` may be `food`, `water`, or `room`. Any other value is shown as a generic camera. The list renders every camera the API returns.
 - Activity `present` is shown as presence. Daily stats only show eating and drinking counts.
 

@@ -98,6 +98,17 @@ export function readEvent(value: unknown): EventRecord {
   };
 }
 
+export function readDeletedCount(value: unknown): { deleted: number } {
+  if (!value || typeof value !== 'object') {
+    throw new Error('Delete response was invalid.');
+  }
+  const deleted = (value as { deleted?: unknown }).deleted;
+  if (typeof deleted !== 'number' || !Number.isInteger(deleted) || deleted < 0) {
+    throw new Error('Delete response was invalid.');
+  }
+  return { deleted };
+}
+
 export function readEvents(value: unknown): EventRecord[] {
   if (!Array.isArray(value)) {
     throw new Error('Events response was invalid.');

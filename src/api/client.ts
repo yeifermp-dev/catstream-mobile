@@ -1,27 +1,16 @@
 import { Platform } from 'react-native';
 
+import { ApiError } from './apiError';
 import { ensureFreshAccessToken } from './accessStore';
 import { getAuthHeaders } from './auth';
 import { encodeBase64 } from './bytes';
 import { fixturesEnabled, getConfiguredApiBaseUrl } from './config';
-import { readCorrection, readEvent, readEvents, readLabels } from './eventJson';
+import { readCorrection, readDeletedCount, readEvent, readEvents, readLabels } from './eventJson';
 import { createFixtureApi } from './fixtures';
 import type { Api, DailyQuery, EventsQuery, WebPushPublicKey } from './types';
 import { buildRequestTarget } from './url';
 
-export class ApiError extends Error {
-  readonly status: number;
-  readonly path: string;
-  readonly method: string;
-
-  constructor(status: number, path: string, method = 'GET') {
-    super(`${method} ${path} failed (${status})`);
-    this.name = 'ApiError';
-    this.status = status;
-    this.path = path;
-    this.method = method;
-  }
-}
+export { ApiError } from './apiError';
 
 type Query = Record<string, string | number | undefined>;
 
@@ -112,6 +101,9 @@ export function createHttpApi(options: HttpApiOptions = {}): Api {
           body,
         }),
       ),
+    deleteEvent: (id) => request(eventPath(id), undefined, { method: 'DELETE' }),
+    deleteAllEvents: async () =>
+      readDeletedCount(await request('/api/events', { confirm: 'all' }, { method: 'DELETE' })),
     getDailyStats: (query: DailyQuery) =>
       request('/api/stats/daily', {
         date: query.date,
