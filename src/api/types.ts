@@ -121,6 +121,10 @@ export interface Api {
    */
   getEventSnapshot(id: EventId): Promise<string>;
   putEventCorrection(id: EventId, body: CorrectionSubmission): Promise<EventCorrection>;
+  /** DELETE /api/events/{id}. 204 on success. 404 when the event is already gone. */
+  deleteEvent(id: EventId): Promise<void>;
+  /** DELETE /api/events?confirm=all. Returns how many events were removed. */
+  deleteAllEvents(): Promise<{ deleted: number }>;
   getDailyStats(query: DailyQuery): Promise<DailyStats>;
   registerPushToken(body: PushTokenRegistration): Promise<void>;
   deletePushToken(token: string): Promise<void>;

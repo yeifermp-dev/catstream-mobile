@@ -351,4 +351,54 @@ describe('http client', () => {
     });
     await expect(api.getEventSnapshot('11111111-2222-4333-8444-555555555555')).rejects.toThrow('Snapshot was empty.');
   });
+
+  it('deletes one event by its uuid and delete-all only with confirm=all', async () => {
+    const eventId = '11111111-2222-4333-8444-555555555555';
+    const fetchImpl = jest.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('confirm=all')) return jsonResponse({ deleted: 4 });
+      if (init?.method === 'DELETE') return jsonResponse(undefined, 204);
+      return jsonResponse({});
+    });
+    const api = createHttpApi({
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      baseUrl,
+      getAuthHeaders: () => ({ Authorization: 'Bearer test-token' }),
+    });
+
+    await api.deleteEvent(eventId);
+    expect(fetchImpl).toHaveBeenCalledWith(`${baseUrl}/api/events/${eventId}`, {
+      method: 'DELETE',
+      headers: {
+        Accept: 'application/json',
+        Authorization: 'Bearer test-token',
+      },
+      credentials: 'include',
+    });
+    expect(Number.isNaN(Number(eventId))).toBe(true);
+
+    await expect(api.deleteAllEvents()).resolves.toEqual({ deleted: 4 });
+    const allUrl = String(fetchImpl.mock.calls[1]?.[0]);
+    expect(allUrl).toBe(`${baseUrl}/api/events?confirm=all`);
+    const allInit = fetchImpl.mock.calls[1]?.[1] as RequestInit;
+    expect(allInit.method).toBe('DELETE');
+    expect(allInit.body).toBeUndefined();
+    expect(allInit.headers).toEqual({
+      Accept: 'application/json',
+      Authorization: 'Bearer test-token',
+    });
+
+    fetchImpl.mockImplementation(async () => jsonResponse({ error: 'missing' }, 404));
+    await expect(api.deleteEvent(eventId)).rejects.toMatchObject({
+      name: 'ApiError',
+      status: 404,
+      method: 'DELETE',
+    });
+
+    fetchImpl.mockImplementation(async () => jsonResponse({ error: 'confirm' }, 400));
+    await expect(api.deleteAllEvents()).rejects.toMatchObject({ status: 400, method: 'DELETE' });
+
+    fetchImpl.mockImplementation(async () => jsonResponse({ deleted: '4' }));
+    await expect(api.deleteAllEvents()).rejects.toThrow(/invalid/i);
+  });
 });

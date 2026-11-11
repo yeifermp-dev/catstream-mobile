@@ -49,6 +49,20 @@ describe('fixture events', () => {
     expect((await other.getEvent(eventId)).correction).toEqual(before.correction);
   });
 
+  it('deletes events on that fixture client only', async () => {
+    const api = createFixtureApi();
+    const other = createFixtureApi();
+    const id = fixtureEvents[0]?.id;
+    if (typeof id !== 'string') throw new Error('Fixture event id must be a string.');
+    const before = (await other.getEvents()).length;
+    await api.deleteEvent(id);
+    await expect(api.getEvent(id)).rejects.toMatchObject({ status: 404 });
+    const removed = await api.deleteAllEvents();
+    expect(removed.deleted).toBe(before - 1);
+    expect(await api.getEvents()).toEqual([]);
+    expect((await other.getEvents()).length).toBe(before);
+  });
+
   it('uses placeholder cat names', () => {
     const names = fixtureEvents.map((event) => event.cat).filter((cat): cat is string => cat != null);
     expect(names).toEqual(expect.arrayContaining(['cat-a', 'cat-b']));
