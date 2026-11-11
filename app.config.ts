@@ -1,10 +1,6 @@
 import type { ExpoConfig } from 'expo/config';
 
 const apiBaseUrl = (process.env.EXPO_PUBLIC_API_BASE_URL ?? '').trim().replace(/\/$/, '');
-
-function publicEnv(name: string): string {
-  return (process.env[name] ?? '').trim();
-}
 const googleServicesFile = process.env.GOOGLE_SERVICES_JSON?.trim();
 
 const config: ExpoConfig = {
@@ -19,9 +15,6 @@ const config: ExpoConfig = {
   extra: {
     apiBaseUrl,
     useFixtures: process.env.EXPO_PUBLIC_USE_FIXTURES === 'true',
-    entraTenantId: publicEnv('EXPO_PUBLIC_ENTRA_TENANT_ID'),
-    entraClientId: publicEnv('EXPO_PUBLIC_ENTRA_CLIENT_ID'),
-    entraApiScope: publicEnv('EXPO_PUBLIC_ENTRA_API_SCOPE'),
     eas: {
       projectId:
         process.env.EXPO_PUBLIC_EAS_PROJECT_ID?.trim() || '08b56704-e586-43f7-b83c-24aa7c07400d',

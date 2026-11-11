@@ -1,9 +1,7 @@
 import { createElement, useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { applyAuthHeaders, bearerToken, getAuthHeaders } from '../api/auth';
-import { appendAccessToken } from '../api/url';
-import { getAccessToken } from '../auth/apiToken';
+import { applyAuthHeaders, getAuthHeaders } from '../api/auth';
 import { colors } from '../theme';
 
 type VideoEl = HTMLVideoElement;
@@ -14,12 +12,10 @@ function canPlayNativeHls(video: VideoEl): boolean {
 }
 
 /**
- * Web player.
- * hls.js (Chrome, Firefox, Edge) sends Authorization and cookies on the
- * playlist and every segment via xhrSetup and fetchSetup.
- * Safari plays HLS on the video element and cannot set headers, so the
- * playlist URL gets access_token. Segment requests only stay authorized if
- * the API keeps that query on the rewritten segment URIs.
+ * Web player. A relative playlist URL stays on the page origin, so same-origin
+ * segment URLs do too. Safari cannot attach request headers; credentialed
+ * playback sends cookies. Other browsers use hls.js xhrSetup, which calls
+ * getAuthHeaders() and sets withCredentials so cookies are sent as well.
  */
 export function CameraPlayer({ uri, label }: { uri: string; label: string }) {
   const videoRef = useRef<VideoEl | null>(null);
@@ -37,12 +33,9 @@ export function CameraPlayer({ uri, label }: { uri: string; label: string }) {
     video.addEventListener('error', onError);
 
     const start = async () => {
-      await getAccessToken(false);
-      if (destroyed) return;
-      const headers = getAuthHeaders();
       if (canPlayNativeHls(video)) {
         video.crossOrigin = 'use-credentials';
-        video.src = appendAccessToken(uri, bearerToken(headers));
+        video.src = uri;
         return;
       }
 
@@ -53,21 +46,11 @@ export function CameraPlayer({ uri, label }: { uri: string; label: string }) {
         return;
       }
 
+      const headers = getAuthHeaders();
       hls = new Hls({
         xhrSetup: (xhr) => {
           xhr.withCredentials = true;
-          applyAuthHeaders(xhr, getAuthHeaders());
-        },
-        fetchSetup: (context, initParams) => {
-          const next = new Headers(initParams?.headers);
-          for (const [name, value] of Object.entries(getAuthHeaders())) {
-            next.set(name, value);
-          }
-          return new Request(context.url, {
-            ...initParams,
-            headers: next,
-            credentials: 'include',
-          });
+          applyAuthHeaders(xhr, headers);
         },
       });
       hls.on(Hls.Events.ERROR, (_event, data) => {

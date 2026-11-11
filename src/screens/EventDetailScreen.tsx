@@ -3,7 +3,6 @@ import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 
 import { isNotFound } from '../api/apiError';
 import { getApi } from '../api/client';
-import { revokeSnapshotUrl } from '../api/snapshotUrl';
 import { formatConfidence, formatWhen } from '../api/format';
 import type { Api, CorrectionSubmission, EventCorrection, EventRecord } from '../api/types';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -149,12 +148,6 @@ export function EventDetailScreen({
       cancelled = true;
     };
   }, [client, snapshotEventId, snapshotAttempt]);
-
-  useEffect(() => {
-    if (snapshot.status !== 'ready') return;
-    const url = snapshot.uri;
-    return () => revokeSnapshotUrl(url);
-  }, [snapshot]);
 
   const select = useCallback((next: Choice) => {
     setChoice(next);

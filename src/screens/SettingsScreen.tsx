@@ -6,7 +6,6 @@ import { signInOnDevice, signOutOnDevice } from '../api/accessBrowser';
 import { loadStoredAccessSession } from '../api/accessStore';
 import { getApi } from '../api/client';
 import type { PushPlatform } from '../api/types';
-import { EntraAccountCard } from '../auth/EntraAccountCard';
 import { Screen } from '../components/Screen';
 import { acquireDevicePushToken } from '../notifications/devicePush';
 import { readPushPreference, writePushPreference } from '../notifications/preference';
@@ -109,10 +108,7 @@ export function SettingsScreen() {
     <Screen title="Settings" subtitle="Sign-in and notifications">
       <View style={styles.content}>
         {Platform.OS === 'web' ? (
-          <>
-            <EntraAccountCard />
-            <WebNotificationsCard />
-          </>
+          <WebNotificationsCard />
         ) : (
           <>
             <View style={styles.card}>
