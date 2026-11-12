@@ -1,6 +1,7 @@
 import { encodeBase64 } from '../src/api/bytes';
 import { ApiError, createHttpApi } from '../src/api/client';
 import { revokeSnapshotUrl } from '../src/api/snapshotUrl';
+import { setUnauthenticatedHandler } from '../src/auth/apiToken';
 import type { HealthResponse } from '../src/api/types';
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -453,6 +454,25 @@ describe('http client', () => {
     });
     await expect(api.deleteEvent(eventId)).rejects.toMatchObject({ status: 401, method: 'DELETE' });
     expect(calls).toBe(2);
+  });
+
+  it('starts interactive sign-in on a 401 when there is no account', async () => {
+    const signIn = jest.fn();
+    setUnauthenticatedHandler(signIn);
+    let calls = 0;
+    const fetchImpl = jest.fn(async () => {
+      calls += 1;
+      return jsonResponse({ error: 'unauthorized' }, 401);
+    });
+    const api = createHttpApi({
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      baseUrl,
+      getAccessToken: async () => null,
+    });
+    await expect(api.getCameras()).rejects.toMatchObject({ status: 401, method: 'GET' });
+    expect(calls).toBe(1);
+    expect(signIn).toHaveBeenCalledTimes(1);
+    setUnauthenticatedHandler(null);
   });
 
   it('loads a snapshot as a blob url and revokes it', async () => {

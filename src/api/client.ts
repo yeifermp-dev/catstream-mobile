@@ -3,7 +3,7 @@ import { Platform } from 'react-native';
 import { ApiError } from './apiError';
 import { ensureFreshAccessToken } from './accessStore';
 import { getAuthHeaders } from './auth';
-import { getAccessToken } from '../auth/apiToken';
+import { getAccessToken, requestInteractiveSignIn } from '../auth/apiToken';
 import { fixturesEnabled, getConfiguredApiBaseUrl } from './config';
 import { readCorrection, readDeletedCount, readEvent, readEvents, readLabels } from './eventJson';
 import { createFixtureApi } from './fixtures';
@@ -44,7 +44,7 @@ export function createHttpApi(options: HttpApiOptions = {}): Api {
     query: Query | undefined,
     init: { method?: string; body?: unknown; accept: string },
   ): Promise<Response> {
-    const send = async (forceRefresh: boolean) => {
+    const send = async (headers: Record<string, string>) => {
       await ensureFreshAccessToken(fetchImpl);
       const target = buildRequestTarget(baseUrl, path, query, platform);
       return fetchImpl(target.url, {
@@ -52,15 +52,21 @@ export function createHttpApi(options: HttpApiOptions = {}): Api {
         headers: {
           Accept: init.accept,
           ...(init.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-          ...(await authorizedHeaders(forceRefresh)),
+          ...headers,
         },
         credentials: target.credentials,
         body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
       });
     };
-    const first = await send(false);
+    const first = await send(await authorizedHeaders(false));
     if (first.status !== 401) return first;
-    return send(true);
+    const refreshed = await authorizedHeaders(true);
+    const authorization = refreshed.Authorization ?? refreshed.authorization;
+    if (!authorization) {
+      requestInteractiveSignIn();
+      return first;
+    }
+    return send(refreshed);
   }
 
   async function request<T>(

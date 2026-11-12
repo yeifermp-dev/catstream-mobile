@@ -3,7 +3,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Screen } from '../components/Screen';
 import { colors, space } from '../theme';
-import { currentEntraAccount, entraEnabled, prepareEntra, signInWithEntra } from './entra';
+import { warnIncompleteEntra } from '../api/entraConfig';
+import { currentEntraAccount, entraEnabled, entraMissingKeys, prepareEntra, signInWithEntra } from './entra';
 import type { EntraAccount } from './entraTypes';
 
 type Phase =
@@ -15,6 +16,7 @@ type Phase =
 export function EntraGate({
   children,
   active = entraEnabled(),
+  missing = entraMissingKeys(),
   prepare = prepareEntra,
   signIn = signInWithEntra,
   account = currentEntraAccount,
@@ -22,11 +24,18 @@ export function EntraGate({
   children: ReactNode;
   /** Tests pass this. Production follows the platform Entra module. */
   active?: boolean;
+  missing?: readonly string[];
   prepare?: () => Promise<EntraAccount | null>;
   signIn?: () => Promise<void>;
   account?: () => EntraAccount | null;
 }) {
   const [phase, setPhase] = useState<Phase>(active ? { status: 'loading' } : { status: 'ready' });
+  const missingKey = missing.join(',');
+
+  useEffect(() => {
+    if (!missingKey) return;
+    warnIncompleteEntra(missingKey.split(','));
+  }, [missingKey]);
 
   const load = useCallback(() => {
     void Promise.resolve()
@@ -43,9 +52,19 @@ export function EntraGate({
   }, [account, prepare]);
 
   useEffect(() => {
-    if (!active) return;
+    if (!active || missing.length > 0) return;
     load();
-  }, [active, load]);
+  }, [active, load, missing.length]);
+
+  if (missing.length > 0) {
+    return (
+      <Screen title="Sign in" subtitle="Microsoft Entra">
+        <Text testID="entra-config-missing" style={styles.error}>
+          Entra sign-in is incomplete. Missing {missing.join(', ')}.
+        </Text>
+      </Screen>
+    );
+  }
 
   if (!active || phase.status === 'ready') return children;
 

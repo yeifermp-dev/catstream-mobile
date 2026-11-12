@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
 
+import { resetEntraWarning } from '../src/api/entraConfig';
 import { EntraGate } from '../src/auth/EntraGate';
 
 describe('Entra gate', () => {
@@ -24,6 +25,31 @@ describe('Entra gate', () => {
     await fireEvent.press(await screen.findByTestId('entra-sign-in'));
     expect(signIn).toHaveBeenCalledTimes(1);
     expect(screen.queryByText('Cameras')).toBeNull();
+  });
+
+  it('shows the missing setting names instead of opening the app', async () => {
+    resetEntraWarning();
+    const warnings: string[] = [];
+    const original = console.warn;
+    console.warn = (message?: unknown) => {
+      warnings.push(String(message));
+    };
+    try {
+      await render(
+        <EntraGate active={false} missing={['EXPO_PUBLIC_ENTRA_TENANT_ID', 'EXPO_PUBLIC_ENTRA_API_SCOPE']}>
+          <Text>Cameras</Text>
+        </EntraGate>,
+      );
+      expect(
+        screen.getByText('Entra sign-in is incomplete. Missing EXPO_PUBLIC_ENTRA_TENANT_ID, EXPO_PUBLIC_ENTRA_API_SCOPE.'),
+      ).toBeTruthy();
+      expect(screen.queryByText('Cameras')).toBeNull();
+      expect(warnings.join(' ')).toContain('EXPO_PUBLIC_ENTRA_TENANT_ID');
+      expect(warnings.join(' ')).toContain('EXPO_PUBLIC_ENTRA_API_SCOPE');
+      expect(warnings.join(' ')).not.toContain('client-placeholder');
+    } finally {
+      console.warn = original;
+    }
   });
 
   it('opens the app after a signed-in account is restored', async () => {
