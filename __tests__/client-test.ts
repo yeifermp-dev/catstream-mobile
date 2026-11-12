@@ -1,5 +1,6 @@
 import { encodeBase64 } from '../src/api/bytes';
 import { ApiError, createHttpApi } from '../src/api/client';
+import { revokeSnapshotUrl } from '../src/api/snapshotUrl';
 import type { HealthResponse } from '../src/api/types';
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -400,5 +401,104 @@ describe('http client', () => {
 
     fetchImpl.mockImplementation(async () => jsonResponse({ deleted: '4' }));
     await expect(api.deleteAllEvents()).rejects.toThrow(/invalid/i);
+  });
+
+  it('adds no bearer token when Entra is unconfigured', async () => {
+    let seen: RequestInit | undefined;
+    const fetchImpl = jest.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      seen = init;
+      return jsonResponse([]);
+    });
+    const api = createHttpApi({
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      baseUrl,
+      getAccessToken: async () => null,
+    });
+    await api.getEvents();
+    expect(seen?.headers).toEqual({ Accept: 'application/json' });
+    expect(seen?.credentials).toBe('include');
+  });
+
+  it('sends the Entra bearer token and retries a 401 once after refresh', async () => {
+    const eventId = '11111111-2222-4333-8444-555555555555';
+    const forces: boolean[] = [];
+    const headers: Array<Record<string, string>> = [];
+    let calls = 0;
+    const fetchImpl = jest.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      calls += 1;
+      headers.push({ ...(init?.headers as Record<string, string>) });
+      if (calls === 1) return jsonResponse({ error: 'expired' }, 401);
+      return jsonResponse([]);
+    });
+    const api = createHttpApi({
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      baseUrl,
+      getAccessToken: async (forceRefresh) => {
+        forces.push(forceRefresh);
+        return forceRefresh ? 'refreshed-token' : 'first-token';
+      },
+    });
+
+    await api.getEvents();
+    expect(forces).toEqual([false, true]);
+    expect(headers[0]?.Authorization).toBe('Bearer first-token');
+    expect(headers[1]?.Authorization).toBe('Bearer refreshed-token');
+    expect(headers[0]?.['CF-Access-Client-Id']).toBeUndefined();
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+
+    calls = 0;
+    fetchImpl.mockImplementation(async () => {
+      calls += 1;
+      return jsonResponse(undefined, 401);
+    });
+    await expect(api.deleteEvent(eventId)).rejects.toMatchObject({ status: 401, method: 'DELETE' });
+    expect(calls).toBe(2);
+  });
+
+  it('loads a snapshot as a blob url and revokes it', async () => {
+    const bytes = Uint8Array.from([1, 2, 3, 4]);
+    let seen: RequestInit | undefined;
+    const fetchImpl = jest.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      seen = init;
+      return {
+        ok: true,
+        status: 200,
+        arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+      } as Response;
+    });
+    const blobs: Array<{ type?: string }> = [];
+    const revoke = jest.fn();
+    const blobCtor = globalThis.Blob;
+    const createObjectURL = globalThis.URL.createObjectURL;
+    const revokeObjectURL = globalThis.URL.revokeObjectURL;
+    class FakeBlob {
+      constructor(_parts: unknown[], options?: { type?: string }) {
+        blobs.push(options ?? {});
+      }
+    }
+    globalThis.Blob = FakeBlob as unknown as typeof Blob;
+    globalThis.URL.createObjectURL = jest.fn(() => 'blob:snapshot');
+    globalThis.URL.revokeObjectURL = revoke;
+    try {
+      const api = createHttpApi({
+        fetchImpl: fetchImpl as unknown as typeof fetch,
+        baseUrl,
+        getAccessToken: async () => 'snapshot-token',
+      });
+      await expect(api.getEventSnapshot('11111111-2222-4333-8444-555555555555')).resolves.toBe(
+        'blob:snapshot',
+      );
+      expect(blobs[0]?.type).toBe('image/jpeg');
+      expect(seen?.headers).toEqual({
+        Accept: 'image/jpeg',
+        Authorization: 'Bearer snapshot-token',
+      });
+      revokeSnapshotUrl('blob:snapshot');
+      expect(revoke).toHaveBeenCalledWith('blob:snapshot');
+    } finally {
+      globalThis.Blob = blobCtor;
+      globalThis.URL.createObjectURL = createObjectURL;
+      globalThis.URL.revokeObjectURL = revokeObjectURL;
+    }
   });
 });
