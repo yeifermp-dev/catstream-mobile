@@ -1,4 +1,4 @@
-import { readEntraConfig, shouldUseEntra } from '../api/entraConfig';
+import { missingEntraKeys, readEntraConfig, shouldUseEntra, warnIncompleteEntra } from '../api/entraConfig';
 import {
   browserEntraAccount,
   browserEntraSignIn,
@@ -27,4 +27,10 @@ export async function signOutFromEntra(): Promise<void> {
 
 export function currentEntraAccount(): EntraAccount | null {
   return browserEntraAccount();
+}
+
+export function entraMissingKeys(): string[] {
+  const missing = missingEntraKeys();
+  warnIncompleteEntra(missing);
+  return missing;
 }

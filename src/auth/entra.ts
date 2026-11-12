@@ -16,3 +16,7 @@ export async function signOutFromEntra(): Promise<void> {}
 export function currentEntraAccount(): EntraAccount | null {
   return null;
 }
+
+export function entraMissingKeys(): string[] {
+  return [];
+}

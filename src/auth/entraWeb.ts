@@ -6,7 +6,7 @@ import {
 
 import { entraAuthority, type EntraConfig } from '../api/entraConfig';
 import { rememberEntraAccessToken } from '../api/auth';
-import { setAccessTokenProvider } from './apiToken';
+import { setAccessTokenProvider, setUnauthenticatedHandler } from './apiToken';
 import type { EntraAccount } from './entraTypes';
 
 /** Tab session only. Closing the tab drops the Entra cache. */
@@ -159,6 +159,9 @@ let browserConfig: EntraConfig | null = null;
 export async function startBrowserEntra(config: EntraConfig): Promise<EntraAccount | null> {
   browserConfig = config;
   browserClient = createMsalTokenClient(config, currentRedirectUri());
+  setUnauthenticatedHandler(() => {
+    void browserEntraSignIn();
+  });
   browserAccount = await establishEntraSession(browserClient, config.apiScope);
   return browserAccount;
 }
