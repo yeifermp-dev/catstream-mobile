@@ -3,10 +3,11 @@ import { Platform } from 'react-native';
 import { ApiError } from './apiError';
 import { ensureFreshAccessToken } from './accessStore';
 import { getAuthHeaders } from './auth';
-import { encodeBase64 } from './bytes';
+import { getAccessToken } from '../auth/apiToken';
 import { fixturesEnabled, getConfiguredApiBaseUrl } from './config';
 import { readCorrection, readDeletedCount, readEvent, readEvents, readLabels } from './eventJson';
 import { createFixtureApi } from './fixtures';
+import { createSnapshotUrl } from './snapshotUrl';
 import type { Api, DailyQuery, EventsQuery, WebPushPublicKey } from './types';
 import { buildRequestTarget } from './url';
 
@@ -20,6 +21,8 @@ export interface HttpApiOptions {
   baseUrl?: string;
   platform?: string;
   getAuthHeaders?: () => Record<string, string>;
+  /** Entra access token. Null keeps the existing cookie or device-session headers. */
+  getAccessToken?: (forceRefresh: boolean) => Promise<string | null>;
 }
 
 export function createHttpApi(options: HttpApiOptions = {}): Api {
@@ -27,23 +30,48 @@ export function createHttpApi(options: HttpApiOptions = {}): Api {
   const baseUrl = options.baseUrl !== undefined ? options.baseUrl : getConfiguredApiBaseUrl();
   const platform = options.platform ?? Platform.OS;
   const authHeaders = options.getAuthHeaders ?? getAuthHeaders;
+  const tokenProvider = options.getAccessToken ?? getAccessToken;
+
+  async function authorizedHeaders(forceRefresh: boolean): Promise<Record<string, string>> {
+    const headers = { ...authHeaders() };
+    const token = await tokenProvider(forceRefresh);
+    if (token) headers.Authorization = `Bearer ${token}`;
+    return headers;
+  }
+
+  async function fetchWithAuth(
+    path: string,
+    query: Query | undefined,
+    init: { method?: string; body?: unknown; accept: string },
+  ): Promise<Response> {
+    const send = async (forceRefresh: boolean) => {
+      await ensureFreshAccessToken(fetchImpl);
+      const target = buildRequestTarget(baseUrl, path, query, platform);
+      return fetchImpl(target.url, {
+        method: init.method ?? 'GET',
+        headers: {
+          Accept: init.accept,
+          ...(init.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+          ...(await authorizedHeaders(forceRefresh)),
+        },
+        credentials: target.credentials,
+        body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
+      });
+    };
+    const first = await send(false);
+    if (first.status !== 401) return first;
+    return send(true);
+  }
 
   async function request<T>(
     path: string,
     query?: Query,
     init?: { method?: string; body?: unknown },
   ): Promise<T> {
-    await ensureFreshAccessToken(fetchImpl);
-    const target = buildRequestTarget(baseUrl, path, query, platform);
-    const response = await fetchImpl(target.url, {
-      method: init?.method ?? 'GET',
-      headers: {
-        Accept: 'application/json',
-        ...(init?.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-        ...authHeaders(),
-      },
-      credentials: target.credentials,
-      body: init?.body !== undefined ? JSON.stringify(init.body) : undefined,
+    const response = await fetchWithAuth(path, query, {
+      method: init?.method,
+      body: init?.body,
+      accept: 'application/json',
     });
     if (!response.ok) {
       throw new ApiError(response.status, path, init?.method ?? 'GET');
@@ -54,16 +82,7 @@ export function createHttpApi(options: HttpApiOptions = {}): Api {
   }
 
   async function requestBytes(path: string): Promise<Uint8Array> {
-    await ensureFreshAccessToken(fetchImpl);
-    const target = buildRequestTarget(baseUrl, path, undefined, platform);
-    const response = await fetchImpl(target.url, {
-      method: 'GET',
-      headers: {
-        Accept: 'image/jpeg',
-        ...authHeaders(),
-      },
-      credentials: target.credentials,
-    });
+    const response = await fetchWithAuth(path, undefined, { accept: 'image/jpeg' });
     if (!response.ok) {
       throw new ApiError(response.status, path, 'GET');
     }
@@ -92,7 +111,7 @@ export function createHttpApi(options: HttpApiOptions = {}): Api {
     getLabels: async () => readLabels(await request('/api/labels')),
     getEventSnapshot: async (id: string) => {
       const bytes = await requestBytes(snapshotPath(id));
-      return `data:image/jpeg;base64,${encodeBase64(bytes)}`;
+      return createSnapshotUrl(bytes);
     },
     putEventCorrection: async (id, body) =>
       readCorrection(
