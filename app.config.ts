@@ -29,7 +29,6 @@ const config: ExpoConfig = {
     'expo-video',
     'expo-dev-client',
     'expo-secure-store',
-    'expo-web-browser',
     'expo-notifications',
   ],
   ios: {

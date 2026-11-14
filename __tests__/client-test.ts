@@ -21,7 +21,7 @@ describe('http client', () => {
     const api = createHttpApi({
       fetchImpl: fetchImpl as unknown as typeof fetch,
       baseUrl,
-      getAuthHeaders: () => ({ 'cf-access-token': 'test-token' }),
+      getAuthHeaders: () => ({ Authorization: 'Bearer entra-test-token' }),
     });
 
     await api.getHealth();
@@ -30,9 +30,9 @@ describe('http client', () => {
       method: 'GET',
       headers: {
         Accept: 'application/json',
-        'cf-access-token': 'test-token',
+        Authorization: 'Bearer entra-test-token',
       },
-      credentials: 'include',
+      credentials: 'omit',
     });
   });
 
@@ -79,7 +79,7 @@ describe('http client', () => {
     expect(url.searchParams.get('tz')).toBe('UTC');
   });
 
-  it('uses a relative URL and same-origin cookies when the web base URL is empty', async () => {
+  it('uses a relative URL and same-origin credentials when the web base URL is empty', async () => {
     const fetchImpl = jest.fn(async () => jsonResponse({ status: 'ok', database: 'ok' } satisfies HealthResponse));
     const api = createHttpApi({
       fetchImpl: fetchImpl as unknown as typeof fetch,
@@ -134,18 +134,18 @@ describe('http client', () => {
     expect(fetchImpl).toHaveBeenNthCalledWith(1, `${baseUrl}/api/push/web/vapid-public-key`, {
       method: 'GET',
       headers: { Accept: 'application/json' },
-      credentials: 'include',
+      credentials: 'omit',
     });
     expect(fetchImpl).toHaveBeenNthCalledWith(2, `${baseUrl}/api/push/web/subscriptions`, {
       method: 'POST',
       headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-      credentials: 'include',
+      credentials: 'omit',
       body: JSON.stringify(subscription),
     });
     expect(fetchImpl).toHaveBeenNthCalledWith(3, `${baseUrl}/api/push/web/subscriptions`, {
       method: 'DELETE',
       headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-      credentials: 'include',
+      credentials: 'omit',
       body: JSON.stringify({ endpoint: subscription.endpoint }),
     });
   });
@@ -172,7 +172,7 @@ describe('http client', () => {
     });
   });
 
-  it('sends the web push key request with same-origin cookies', async () => {
+  it('sends the web push key request with same-origin credentials', async () => {
     const fetchImpl = jest.fn(async () => jsonResponse({ publicKey: 'public-key' }));
     const api = createHttpApi({
       fetchImpl: fetchImpl as unknown as typeof fetch,
@@ -280,7 +280,7 @@ describe('http client', () => {
     ]);
     const init = fetchImpl.mock.calls[0]?.[1] as RequestInit;
     expect(init.method).toBe('PUT');
-    expect(init.credentials).toBe('include');
+    expect(init.credentials).toBe('omit');
     expect(init.headers).toEqual({
       Accept: 'application/json',
       'Content-Type': 'application/json',
@@ -289,7 +289,7 @@ describe('http client', () => {
     expect(String(fetchImpl.mock.calls[0]?.[0])).toBe(`${baseUrl}/api/events/11111111-2222-4333-8444-555555555555/correction`);
   });
 
-  it('loads a snapshot with bearer auth on native and same-origin cookies on web', async () => {
+  it('loads a snapshot with bearer auth on native and same-origin credentials on web', async () => {
     const bytes = Uint8Array.from([1, 2, 3, 4]);
     const fetchImpl = jest.fn(async () => ({
       ok: true,
@@ -312,7 +312,7 @@ describe('http client', () => {
         Accept: 'image/jpeg',
         Authorization: 'Bearer test-token',
       },
-      credentials: 'include',
+      credentials: 'omit',
     });
 
     fetchImpl.mockClear();
@@ -375,7 +375,7 @@ describe('http client', () => {
         Accept: 'application/json',
         Authorization: 'Bearer test-token',
       },
-      credentials: 'include',
+      credentials: 'omit',
     });
     expect(Number.isNaN(Number(eventId))).toBe(true);
 
@@ -417,7 +417,7 @@ describe('http client', () => {
     });
     await api.getEvents();
     expect(seen?.headers).toEqual({ Accept: 'application/json' });
-    expect(seen?.credentials).toBe('include');
+    expect(seen?.credentials).toBe('omit');
   });
 
   it('sends the Entra bearer token and retries a 401 once after refresh', async () => {
@@ -444,7 +444,6 @@ describe('http client', () => {
     expect(forces).toEqual([false, true]);
     expect(headers[0]?.Authorization).toBe('Bearer first-token');
     expect(headers[1]?.Authorization).toBe('Bearer refreshed-token');
-    expect(headers[0]?.['CF-Access-Client-Id']).toBeUndefined();
     expect(fetchImpl).toHaveBeenCalledTimes(2);
 
     calls = 0;

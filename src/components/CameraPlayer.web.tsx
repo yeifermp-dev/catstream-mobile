@@ -15,8 +15,8 @@ function canPlayNativeHls(video: VideoEl): boolean {
 
 /**
  * Web player.
- * hls.js (Chrome, Firefox, Edge) sends Authorization and cookies on the
- * playlist and every segment via xhrSetup and fetchSetup.
+ * hls.js (Chrome, Firefox, Edge) sends Authorization on the playlist and
+ * every segment via xhrSetup and fetchSetup.
  * Safari plays HLS on the video element and cannot set headers, so the
  * playlist URL gets access_token. Segment requests only stay authorized if
  * the API keeps that query on the rewritten segment URIs.
@@ -41,7 +41,6 @@ export function CameraPlayer({ uri, label }: { uri: string; label: string }) {
       if (destroyed) return;
       const headers = getAuthHeaders();
       if (canPlayNativeHls(video)) {
-        video.crossOrigin = 'use-credentials';
         video.src = appendAccessToken(uri, bearerToken(headers));
         return;
       }
@@ -55,7 +54,6 @@ export function CameraPlayer({ uri, label }: { uri: string; label: string }) {
 
       hls = new Hls({
         xhrSetup: (xhr) => {
-          xhr.withCredentials = true;
           applyAuthHeaders(xhr, getAuthHeaders());
         },
         fetchSetup: (context, initParams) => {
@@ -66,7 +64,6 @@ export function CameraPlayer({ uri, label }: { uri: string; label: string }) {
           return new Request(context.url, {
             ...initParams,
             headers: next,
-            credentials: 'include',
           });
         },
       });

@@ -1,30 +1,23 @@
-import { applyAuthHeaders, getAuthHeaders, rememberAccessSession } from '../src/api/auth';
+import { applyAuthHeaders, getAuthHeaders, rememberEntraAccessToken } from '../src/api/auth';
 
 describe('auth headers', () => {
   afterEach(() => {
-    rememberAccessSession(null);
+    rememberEntraAccessToken(null);
   });
 
-  it('returns no headers until sign-in', () => {
+  it('returns no headers until an Entra token is cached', () => {
     expect(getAuthHeaders()).toEqual({});
   });
 
-  it('sends the Access token as a bearer token', () => {
-    rememberAccessSession({
-      accessToken: 'oauth-test-token',
-      refreshToken: null,
-      expiresAt: null,
-      tokenEndpoint: 'https://api.example.com/oauth/token',
-      clientId: 'public-client',
-      resource: 'https://api.example.com',
-    });
-    expect(getAuthHeaders()).toEqual({ Authorization: 'Bearer oauth-test-token' });
+  it('sends the Entra access token as a bearer token', () => {
+    rememberEntraAccessToken('entra-test-token');
+    expect(getAuthHeaders()).toEqual({ Authorization: 'Bearer entra-test-token' });
   });
 
   it('copies auth headers onto a video request', () => {
     const xhr = { setRequestHeader: jest.fn() };
-    applyAuthHeaders(xhr, { 'cf-access-token': 'test-token' });
-    expect(xhr.setRequestHeader).toHaveBeenCalledWith('cf-access-token', 'test-token');
+    applyAuthHeaders(xhr, { Authorization: 'Bearer entra-test-token' });
+    expect(xhr.setRequestHeader).toHaveBeenCalledWith('Authorization', 'Bearer entra-test-token');
   });
 
   it('uses getAuthHeaders when a caller does not pass headers', () => {

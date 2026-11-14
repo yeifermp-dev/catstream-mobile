@@ -1,7 +1,6 @@
 import { Platform } from 'react-native';
 
 import { ApiError } from './apiError';
-import { ensureFreshAccessToken } from './accessStore';
 import { getAuthHeaders } from './auth';
 import { getAccessToken, requestInteractiveSignIn } from '../auth/apiToken';
 import { fixturesEnabled, getConfiguredApiBaseUrl } from './config';
@@ -21,7 +20,7 @@ export interface HttpApiOptions {
   baseUrl?: string;
   platform?: string;
   getAuthHeaders?: () => Record<string, string>;
-  /** Entra access token. Null keeps the existing cookie or device-session headers. */
+  /** Entra access token. Null leaves Authorization unset. */
   getAccessToken?: (forceRefresh: boolean) => Promise<string | null>;
 }
 
@@ -45,7 +44,6 @@ export function createHttpApi(options: HttpApiOptions = {}): Api {
     init: { method?: string; body?: unknown; accept: string },
   ): Promise<Response> {
     const send = async (headers: Record<string, string>) => {
-      await ensureFreshAccessToken(fetchImpl);
       const target = buildRequestTarget(baseUrl, path, query, platform);
       return fetchImpl(target.url, {
         method: init.method ?? 'GET',

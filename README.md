@@ -1,6 +1,6 @@
 # Catstream
 
-Small pet-feeder camera monitor for iOS, Android, and web. It talks to the separate `catstream-api` service (a C# API reached through a Cloudflare Tunnel). Video URLs always come from that API's HLS proxy.
+Small pet-feeder camera monitor for iOS, Android, and web. It talks to the separate `catstream-api` service. Video URLs always come from that API's HLS proxy. Sign-in is Microsoft Entra on web.
 
 The app uses Expo SDK 58 and TypeScript. A phone's Expo Go app can lag the current SDK during a release; this project targets SDK 58. Web, a simulator, or a development build use this repo directly.
 
@@ -27,7 +27,7 @@ npx expo start
 | `EXPO_PUBLIC_ENTRA_CLIENT_ID` | Entra SPA client id. | Entra stays off. |
 | `EXPO_PUBLIC_ENTRA_API_SCOPE` | API scope, shaped like `api://<api-id>/CatStream.Access`. | Entra stays off. |
 
-On web, empty means the app is served by catstream-api on the same origin. JSON calls use relative paths (`/health`, `/api/...`) with `credentials: 'same-origin'`, so cookies are sent. HLS playlists stay relative (`/api/video/...`) and resolve against `window.location.origin`. The player accepts that origin and rejects any other host. `hls.js` loads the relative playlist with `xhr.withCredentials`, and Safari plays the same relative URL, so relative segment URLs stay on the page origin and cookies are sent.
+On web, empty means the app is served by catstream-api on the same origin. JSON calls use relative paths (`/health`, `/api/...`). HLS playlists stay relative (`/api/video/...`) and resolve against `window.location.origin`. The player accepts that origin and rejects any other host. Authorization is the Entra bearer token, or `access_token` on the playlist URL when the player cannot set headers.
 
 On native there is no page origin. An empty base URL does not call the network and the cameras screen shows "API base URL not configured". Set the full `https` URL for iOS and Android. `https://api.example.com` in `.env.example` is only an example, not a runtime fallback.
 
@@ -63,11 +63,11 @@ eas build --profile development --platform ios
 
 On a physical iOS or Android device the app asks for permission, creates the Android `events` channel, then calls `getExpoPushTokenAsync({ projectId })`. It registers with `POST /api/push/tokens` and body `{ token, platform }`. If the token changes, the previous token is removed with `DELETE /api/push/tokens/{token}` and the new one is posted. The Settings toggle turns this on or off. Off sends `DELETE` for the current token. Tapping a notification opens the Events tab with `eventId` and `cameraId` from the notification data. That native path stays off on web.
 
-The web build uses Web Push (VAPID) beside that native path. Settings shows Enable notifications only when `serviceWorker` is on `navigator` and `PushManager` is on `window`. The tap calls `Notification.requestPermission()` before any other await, then registers `/sw.js` at scope `/`, reads `GET /api/push/web/vapid-public-key`, subscribes, and `POST`s `PushSubscription.toJSON()` to `/api/push/web/subscriptions`. Disable unsubscribes in the browser and `DELETE`s `{ endpoint }` on that same path. JSON calls use the existing client, so an empty API base URL sends `credentials: 'same-origin'` and an absolute origin sends `credentials: 'include'`. On iPhone and iPad, outside standalone display, Settings tells the person to Add to Home Screen first. Web push on iOS 16.4+ works from that Home Screen app.
+The web build uses Web Push (VAPID) beside that native path. Settings shows Enable notifications only when `serviceWorker` is on `navigator` and `PushManager` is on `window`. The tap calls `Notification.requestPermission()` before any other await, then registers `/sw.js` at scope `/`, reads `GET /api/push/web/vapid-public-key`, subscribes, and `POST`s `PushSubscription.toJSON()` to `/api/push/web/subscriptions`. Disable unsubscribes in the browser and `DELETE`s `{ endpoint }` on that same path. JSON calls use the existing client and send the Entra bearer token. On iPhone and iPad, outside standalone display, Settings tells the person to Add to Home Screen first. Web push on iOS 16.4+ works from that Home Screen app.
 
 `public/sw.js` shows the push payload and, on click, focuses an open window and navigates it to `data.url` (or `/events`). With no open window it calls `openWindow`. Paths that are not same-origin app paths open `/events`. The worker has no fetch handler, so `/api` is not cached.
 
-The access proxy must allow these same-origin requests with the session cookie and must not bypass them. A login redirect or an HTML challenge page breaks the manifest and the service worker. Serve `/sw.js` as JavaScript and `/manifest.webmanifest` as a manifest or JSON document.
+Serve `/sw.js` as JavaScript and `/manifest.webmanifest` as a manifest or JSON document.
 
 - `GET /manifest.webmanifest` (the document link uses `crossorigin="use-credentials"`)
 - `GET /sw.js`
@@ -78,7 +78,7 @@ The access proxy must allow these same-origin requests with the session cookie a
 
 To test native push: install a development build on a device, sign in, enable notifications, and have the API send an Expo push whose data is `{ "eventId": "11111111-2222-4333-8444-555555555555", "cameraId": "cam1" }`.
 
-To test web push on an iPhone (iOS 16.4 or later, HTTPS): open the site in Safari and sign in through the access proxy. Settings shows the Home Screen hint. Use Share, then Add to Home Screen, and open Catstream from the Home Screen. In Settings, tap Enable notifications and allow the prompt. A web push whose `url` is `/events` should focus that page. Disable notifications removes the browser subscription and deletes it on the API. Firefox on Android can enable notifications from the browser tab; it does not need the Home Screen step.
+To test web push on an iPhone (iOS 16.4 or later, HTTPS): open the site in Safari and sign in. Settings shows the Home Screen hint. Use Share, then Add to Home Screen, and open the app from the Home Screen. In Settings, tap Enable notifications and allow the prompt. A web push whose `url` is `/events` should focus that page. Disable notifications removes the browser subscription and deletes it on the API. Firefox on Android can enable notifications from the browser tab; it does not need the Home Screen step.
 
 Infra and secrets, held by DevOps and EAS, not by this repo:
 
@@ -156,38 +156,17 @@ Assumptions coded here, so the API can match them:
 
 ## Auth
 
-Every JSON call, snapshot fetch, push subscription, and video request goes through `getAuthHeaders()` in `src/api/auth.ts`. A configured absolute origin uses `credentials: 'include'`. Same-origin web uses `credentials: 'same-origin'` for JSON, and the player loads a relative playlist so media cookies go to the page origin. Cookies still flow when Entra is on.
+Microsoft Entra is the only sign-in. Every JSON call, snapshot fetch, push subscription, and video request goes through `getAuthHeaders()` in `src/api/auth.ts` and sends `Authorization: Bearer` when a token is cached. Same-origin web uses relative URLs with `credentials: 'same-origin'`. An absolute API origin uses `credentials: 'omit'`.
 
-When `EXPO_PUBLIC_ENTRA_TENANT_ID`, `EXPO_PUBLIC_ENTRA_CLIENT_ID`, and `EXPO_PUBLIC_ENTRA_API_SCOPE` are all non-empty, the web app signs in with Microsoft Entra (authorization code and PKCE) through `@azure/msal-browser`. Those three names are read as literal `process.env.EXPO_PUBLIC_...` properties so Expo can inline them. The cache is `sessionStorage`, so it ends when the tab closes. The redirect URI is `window.location.origin`. Register that origin, and `http://localhost:8081` for local dev. API calls wait for that sign-in, then send `Authorization: Bearer`. A 401 with a cached account retries once after a forced refresh. A 401 with no account starts interactive sign-in. Native builds do not load MSAL. If all three values are empty, web keeps today's Cloudflare Access cookie behavior. If only some are set, the app shows which `EXPO_PUBLIC_ENTRA_*` names are missing and does not call the API.
+When `EXPO_PUBLIC_ENTRA_TENANT_ID`, `EXPO_PUBLIC_ENTRA_CLIENT_ID`, and `EXPO_PUBLIC_ENTRA_API_SCOPE` are all non-empty, the web app signs in with Microsoft Entra (authorization code and PKCE) through `@azure/msal-browser`. Those three names are read as literal `process.env.EXPO_PUBLIC_...` properties so Expo can inline them. The cache is `sessionStorage`, so it ends when the tab closes. The redirect URI is `window.location.origin`. Register that origin, and `http://localhost:8081` for local dev. API calls wait for that sign-in, then send `Authorization: Bearer`. A 401 with a cached account retries once after a forced refresh. A 401 with no account starts interactive sign-in. Native builds do not load MSAL yet. If all three values are empty, the web app does not show the sign-in gate. If only some are set, the app shows which `EXPO_PUBLIC_ENTRA_*` names are missing and does not call the API.
 
 The service worker only displays notifications. It does not call the API. Push subscription create and delete stay in the page, so they use the same bearer as other API calls.
-
-Native sign-in uses Cloudflare Access Managed OAuth (authorization code and PKCE) through `expo-web-browser` and `expo-auth-session`. The opaque access token and refresh token are stored in `expo-secure-store`. The system browser does not share its cookie jar with the app, so the `CF_Authorization` cookie cannot be copied into `cf-access-token`. Managed OAuth tokens are opaque and are sent as `Authorization: Bearer`. `cf-access-token` is the header for the JWT returned by `cloudflared access login`, and it is the wrong header for this token. No service token is shipped in the bundle.
-
-DevOps configures the Access application as follows:
-
-- Self-hosted application on the API hostname. No bypass for `/api` or `/health`.
-- Login method: Microsoft Entra ID.
-- Managed OAuth enabled under Advanced settings.
-- Allow the redirect URI `catstream://oauth` exactly. Custom schemes cannot use a wildcard.
-- Short access-token lifetime (about 15 minutes) and a longer grant session (about 24 hours). The app refreshes in the background and signs the person in again when the grant ends.
-- Do not add a Service Auth policy for this app. A service token is a shared secret and must not be embedded here.
-
-The origin still receives `Cf-Access-Jwt-Assertion` after Access validates the bearer token. If Managed OAuth cannot be turned on, the later path is a public Entra client with PKCE and an API audience, with Access configured to accept that token. Until Access accepts it, the request never reaches the API.
-
-Cloudflare Access normally proves a browser session with the `CF_Authorization` cookie (HttpOnly, default SameSite=None). A page that has already logged in through Access will send that cookie to the API host. Native apps do not have that cookie jar, and neither does a video player unless the header hook adds something.
 
 What each player can actually send:
 
 - Android and iOS use `expo-video`. `VideoSource.headers` is passed through, and this app sets it from `getAuthHeaders()`. Confirm on a device that both the playlist and the segment requests keep those headers. HLS stacks have dropped headers on follow-up requests before. Native Entra sign-in is not in this build.
-- Chrome, Firefox, and Edge use `hls.js`. `xhrSetup` and `fetchSetup` call `applyAuthHeaders()`, which reads `getAuthHeaders()`, and send cookies (`withCredentials` / `credentials: 'include'`). Playlist and segment requests both get `Authorization` when an Entra token is cached. That path needs CORS on `/api/video/*`.
-- Safari plays HLS natively. A media element cannot set `Authorization`. The player appends `access_token` to the playlist URL and sets `crossorigin="use-credentials"` so the Access cookie can still be sent. Segment requests stay authorized only when the API copies `access_token` onto the segment URIs it writes into the playlist. Without that, Safari can load the playlist and then fail the segments.
-- Snapshots are fetched with the bearer token and shown from a blob URL. The screen revokes that URL when the image is replaced or the screen closes. An `<img>` request is not used, because it cannot set `Authorization`.
+- Chrome, Firefox, and Edge use `hls.js`. `xhrSetup` and `fetchSetup` call `applyAuthHeaders()`, which reads `getAuthHeaders()`. Playlist and segment requests both get `Authorization` when an Entra token is cached. That path needs CORS on `/api/video/*` that allows the `authorization` header.
+- Safari plays HLS natively. A media element cannot set `Authorization`. The player appends `access_token` to the playlist URL. Segment requests stay authorized only when the API copies `access_token` onto the segment URIs it writes into the playlist. Without that, Safari can load the playlist and then fail the segments.
+- Snapshots are fetched with the bearer token and shown from a blob URL. The screen revokes that URL when the image is replaced or the screen closes. An image element request is not used, because it cannot set `Authorization`.
 
-Recommended next step, still without putting a secret in this repo: sign the person in with Microsoft Entra through Cloudflare Access (later, `expo-auth-session`) and keep the short-lived Access token in memory. `getAuthHeaders()` should then return `cf-access-token: <token>` for both `fetch` and the video players. Access already accepts that header from non-browser clients. The token expires with the Access session and is tied to a user.
-
-A Cloudflare Access service token (`CF-Access-Client-Id` and `CF-Access-Client-Secret`) also gets a request through the tunnel, and it can be attached in the same header hook, including video. Do not ship it in this app. Those values are a long-lived shared secret. `EXPO_PUBLIC_*` values and anything else in the bundle can be extracted from a store build or a web export. A leaked service token can call the tunnel until it is revoked, and it is not a person's identity. It is only reasonable on a private device image where the secret is injected from outside the bundle. This project does not do that.
-
-Validating an Entra bearer token inside catstream-api is the right user check at the origin, but it does not by itself pass Cloudflare Access. Access still has to accept the request (cookie, `cf-access-token`, or a service token) before the C# process sees it.
-
-For the web build, the API also needs CORS on the JSON routes and on the HLS proxy: allow the web origin, allow credentials, and allow the headers `cf-access-token`, `authorization`, `CF-Access-Client-Id`, and `CF-Access-Client-Secret`.
+Do not ship a service token in this app. `EXPO_PUBLIC_*` values and anything else in the bundle can be extracted from a store build or a web export.
