@@ -4,6 +4,24 @@ Small pet-feeder camera monitor for iOS, Android, and web. It talks to the separ
 
 The app uses Expo SDK 58 and TypeScript. A phone's Expo Go app can lag the current SDK during a release; this project targets SDK 58. Web, a simulator, or a development build use this repo directly.
 
+## Architecture
+
+Routes stay thin. A screen loads data through a hook and renders presentational components.
+
+| Folder | What lives there |
+| --- | --- |
+| `src/app` | Expo Router. Each file reads params and renders one feature screen. |
+| `src/features` | Cameras, events, today, and settings. Hooks own loading and actions. Components own layout. |
+| `src/components` | Shared UI: screen chrome, loading and error, dialogs, refresh control, and the video player. |
+| `src/hooks` | `useApi` and `useResource`, shared by the feature hooks. |
+| `src/api` | The typed `Api` client, JSON readers, fixtures, URL rules, and path builders. |
+| `src/auth` | Microsoft Entra on web. The native module is a no-op so the bundle does not load MSAL. |
+| `src/config` | Public env reads for the API base URL and Entra. Names stay literal `process.env.EXPO_PUBLIC_*` properties so Expo can inline them. |
+| `src/notifications` | Device push and web push. The service worker only displays notifications. |
+| `src/theme.ts` | Colors and spacing. |
+
+A feature hook calls `useApi()`, which is the shared client unless a test passes one in. `createHttpApi` attaches the Entra bearer token, retries a 401 once, and parses each route through the readers in `src/api`. Screens do not call `fetch` themselves.
+
 ## Run
 
 ```bash
