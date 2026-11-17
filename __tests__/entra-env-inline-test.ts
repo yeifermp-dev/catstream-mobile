@@ -3,7 +3,7 @@ import { transformSync } from '@babel/core';
 const fs = require('fs') as { readFileSync(file: string, encoding: 'utf8'): string };
 const path = require('path') as { join(...parts: string[]): string };
 
-const entraSource = fs.readFileSync(path.join(process.cwd(), 'src/api/entraConfig.ts'), 'utf8');
+const entraSource = fs.readFileSync(path.join(process.cwd(), 'src/config/entra.ts'), 'utf8');
 const configSource = fs.readFileSync(path.join(process.cwd(), 'app.config.ts'), 'utf8');
 
 const KEYS = [
@@ -34,7 +34,7 @@ describe('Entra env inlining', () => {
     try {
       const plugin = require('babel-preset-expo/build/plugins/inline-env-vars').expoInlineEnvVars;
       const transformed = transformSync(entraSource, {
-        filename: 'src/api/entraConfig.ts',
+        filename: 'src/config/entra.ts',
         babelrc: false,
         configFile: false,
         presets: ['@babel/preset-typescript'],

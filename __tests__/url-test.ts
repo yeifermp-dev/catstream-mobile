@@ -1,4 +1,4 @@
-import { MISSING_API_BASE_URL } from '../src/api/config';
+import { MISSING_API_BASE_URL } from '../src/config/apiBase';
 import { appendAccessToken, buildApiUrl, buildRequestTarget, resolveVideoUrl, VideoUrlError } from '../src/api/url';
 
 const base = 'https://api.example.com';

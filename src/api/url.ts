@@ -1,4 +1,4 @@
-import { MISSING_API_BASE_URL } from './config';
+import { MISSING_API_BASE_URL } from '../config/apiBase';
 
 export class VideoUrlError extends Error {
   constructor(message: string) {

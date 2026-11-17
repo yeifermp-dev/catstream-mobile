@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Screen } from '../components/Screen';
 import { colors, space } from '../theme';
-import { warnIncompleteEntra } from '../api/entraConfig';
+import { warnIncompleteEntra } from '../config/entra';
 import { currentEntraAccount, entraEnabled, entraMissingKeys, prepareEntra, signInWithEntra } from './entra';
 import type { EntraAccount } from './entraTypes';
 

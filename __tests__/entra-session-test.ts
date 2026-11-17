@@ -7,7 +7,7 @@ import {
   establishEntraSession,
   type EntraTokenClient,
 } from '../src/auth/entraWeb';
-import type { EntraConfig } from '../src/api/entraConfig';
+import type { EntraConfig } from '../src/config/entra';
 
 const config: EntraConfig = {
   tenantId: 'tenant-placeholder',

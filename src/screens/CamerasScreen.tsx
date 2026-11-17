@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react';
 import { Platform, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { getApi } from '../api/client';
-import { getConfiguredApiBaseUrl, readPageOrigin } from '../api/config';
+import { getConfiguredApiBaseUrl, readPageOrigin } from '../config/apiBase';
 import { formatCameraKind, formatWhen } from '../api/format';
 import type { Api, Camera, HealthResponse } from '../api/types';
 import { resolveVideoUrl, VideoUrlError } from '../api/url';

@@ -3,7 +3,7 @@ import { Platform } from 'react-native';
 import { ApiError } from './apiError';
 import { getAuthHeaders } from './auth';
 import { getAccessToken, requestInteractiveSignIn } from '../auth/apiToken';
-import { fixturesEnabled, getConfiguredApiBaseUrl } from './config';
+import { fixturesEnabled, getConfiguredApiBaseUrl } from '../config/apiBase';
 import { readCorrection, readDeletedCount, readEvent, readEvents, readLabels } from './eventJson';
 import { createFixtureApi } from './fixtures';
 import { createSnapshotUrl } from './snapshotUrl';
