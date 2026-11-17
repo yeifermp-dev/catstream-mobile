@@ -1,3 +1,4 @@
+import { ApiError } from '../api/apiError';
 import type { WebPushPublicKey, WebPushSubscription } from '../api/types';
 
 export const WEB_PUSH_SCRIPT = '/sw.js';
@@ -179,6 +180,12 @@ export async function enableWebPush(input: WebPushBrowser): Promise<WebPushSubsc
     throw error;
   }
   return body;
+}
+
+export function webPushErrorMessage(error: unknown): string {
+  if (error instanceof ApiError) return `Web push request failed (${error.status})`;
+  if (error instanceof Error && error.message) return error.message;
+  return 'Could not update notifications';
 }
 
 export async function disableWebPush(input: WebPushBrowser): Promise<void> {

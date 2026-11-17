@@ -1,6 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-export function useResource<T>(load: () => Promise<T>) {
+import { errorMessage } from '../lib/errorMessage';
+
+export interface ResourceState<T> {
+  data: T | null;
+  error: string | null;
+  loading: boolean;
+  refreshing: boolean;
+  refresh: () => void;
+}
+
+export function useResource<T>(load: () => Promise<T>): ResourceState<T> {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -16,7 +26,7 @@ export function useResource<T>(load: () => Promise<T>) {
       })
       .catch((err: unknown) => {
         if (id !== requestId.current) return;
-        setError(err instanceof Error ? err.message : 'Something went wrong');
+        setError(errorMessage(err, 'Something went wrong'));
       })
       .finally(() => {
         if (id !== requestId.current) return;

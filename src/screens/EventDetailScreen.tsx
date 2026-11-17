@@ -1,16 +1,17 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { isNotFound } from '../api/apiError';
-import { getApi } from '../api/client';
 import { revokeSnapshotUrl } from '../api/snapshotUrl';
 import { formatConfidence, formatWhen } from '../api/format';
 import type { Api, CorrectionSubmission, EventCorrection, EventRecord } from '../api/types';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { ResourceBody } from '../components/ResourceBody';
 import { Screen } from '../components/Screen';
+import { useApi } from '../hooks/useApi';
+import { errorMessage } from '../lib/errorMessage';
 import { colors, space } from '../theme';
 import { notifyEventsChanged } from './eventListSync';
-import { ResourceBody } from './ResourceBody';
 
 type Choice =
   | { kind: 'label'; label: string }
@@ -32,10 +33,6 @@ const STATUS_CHOICES: { kind: 'skip' | 'unclear'; title: string }[] = [
   { kind: 'skip', title: 'Skip' },
   { kind: 'unclear', title: 'Unclear' },
 ];
-
-function messageFrom(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
-}
 
 function labelNames(labels: { labels?: unknown } | null): string[] {
   if (!labels || !Array.isArray(labels.labels)) {
@@ -79,7 +76,7 @@ export function EventDetailScreen({
   eventId: string;
   onBack?: () => void;
 }) {
-  const client = useMemo(() => api ?? getApi(), [api]);
+  const client = useApi(api);
   const [phase, setPhase] = useState<Phase>({ status: 'loading' });
   const [choice, setChoice] = useState<Choice | null>(null);
   const [snapshot, setSnapshot] = useState<SnapshotState>({ status: 'idle' });
@@ -112,7 +109,7 @@ export function EventDetailScreen({
         })
         .catch((error: unknown) => {
           if (request !== requestId.current) return;
-          setPhase({ status: 'error', message: messageFrom(error, 'Something went wrong') });
+          setPhase({ status: 'error', message: errorMessage(error, 'Something went wrong') });
         });
     });
   }, [client, eventId]);
@@ -141,7 +138,7 @@ export function EventDetailScreen({
         if (!cancelled) {
           setSnapshot({
             status: 'error',
-            message: messageFrom(error, 'Snapshot could not be loaded.'),
+            message: errorMessage(error, 'Snapshot could not be loaded.'),
           });
         }
       });
@@ -178,7 +175,7 @@ export function EventDetailScreen({
         setSaved(true);
       })
       .catch((error: unknown) => {
-        setSubmitError(messageFrom(error, 'Correction could not be saved.'));
+        setSubmitError(errorMessage(error, 'Correction could not be saved.'));
       })
       .finally(() => {
         setSubmitting(false);
@@ -202,7 +199,7 @@ export function EventDetailScreen({
           onBack?.();
           return;
         }
-        setSubmitError(messageFrom(error, 'Could not delete the event.'));
+        setSubmitError(errorMessage(error, 'Could not delete the event.'));
         setDeleting(false);
         setConfirmingDelete(false);
       });

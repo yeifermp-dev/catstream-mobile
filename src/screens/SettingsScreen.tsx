@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Platform, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { getApi } from '../api/client';
+import { errorMessage } from '../lib/errorMessage';
 import type { PushPlatform } from '../api/types';
 import { EntraAccountCard } from '../auth/EntraAccountCard';
 import { Screen } from '../components/Screen';
@@ -52,7 +53,7 @@ export function SettingsScreen() {
         await writePushPreference(true, registered);
         setEnabled(true);
       } catch (error) {
-        setMessage(error instanceof Error ? error.message : 'Could not update notifications');
+        setMessage(errorMessage(error, 'Could not update notifications'));
       } finally {
         setBusy(false);
       }

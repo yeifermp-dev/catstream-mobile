@@ -1,16 +1,18 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { isNotFound } from '../api/apiError';
-import { getApi } from '../api/client';
 import { formatActivity, formatConfidence, formatWhen } from '../api/format';
 import type { Activity, Api, Camera, EventRecord } from '../api/types';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { ListRefreshControl } from '../components/ListRefreshControl';
+import { ResourceBody } from '../components/ResourceBody';
 import { Screen } from '../components/Screen';
+import { useApi } from '../hooks/useApi';
+import { useResource } from '../hooks/useResource';
+import { errorMessage } from '../lib/errorMessage';
 import { colors, space } from '../theme';
 import { subscribeEventList } from './eventListSync';
-import { ResourceBody } from './ResourceBody';
-import { useResource } from './useResource';
 
 const PAGE_SIZE = 50;
 
@@ -35,10 +37,6 @@ type HideState = {
 
 type PendingDelete = { kind: 'one'; id: string } | { kind: 'all' };
 
-function messageFrom(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
-}
-
 function deleteAllMessage(count: number | null): string {
   if (count == null) return "Delete all events? This can't be undone.";
   return `Delete all ${count} events? This can't be undone.`;
@@ -53,7 +51,7 @@ export function EventsScreen({
   focus?: { eventId?: string; cameraId?: string };
   onOpenEvent?: (eventId: string) => void;
 }) {
-  const client = useMemo(() => api ?? getApi(), [api]);
+  const client = useApi(api);
   const load = useCallback(async (): Promise<EventsPayload> => {
     const [events, cameras] = await Promise.all([
       client.getEvents({ limit: PAGE_SIZE }),
@@ -111,7 +109,7 @@ export function EventsScreen({
           hideEvent(current.id);
           return;
         }
-        setActionError(messageFrom(error, 'Could not delete events.'));
+        setActionError(errorMessage(error, 'Could not delete events.'));
       })
       .finally(() => {
         setBusy(false);
@@ -162,12 +160,7 @@ export function EventsScreen({
             data={visible}
             keyExtractor={(item) => item.id}
             refreshControl={
-              <RefreshControl
-                refreshing={resource.refreshing}
-                onRefresh={resource.refresh}
-                tintColor={colors.text}
-                colors={[colors.food]}
-              />
+              <ListRefreshControl refreshing={resource.refreshing} onRefresh={resource.refresh} />
             }
             contentContainerStyle={styles.content}
             ListEmptyComponent={<Text style={styles.empty}>No events yet.</Text>}

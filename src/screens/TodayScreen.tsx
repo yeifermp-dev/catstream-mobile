@@ -1,16 +1,17 @@
-import { useCallback, useMemo } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { getApi } from '../api/client';
 import { getDeviceTimeZone, todayInTimeZone } from '../api/format';
 import type { Api, DailyCatStats, DailyStats } from '../api/types';
+import { ListRefreshControl } from '../components/ListRefreshControl';
+import { ResourceBody } from '../components/ResourceBody';
 import { Screen } from '../components/Screen';
+import { useApi } from '../hooks/useApi';
+import { useResource } from '../hooks/useResource';
 import { colors, space } from '../theme';
-import { ResourceBody } from './ResourceBody';
-import { useResource } from './useResource';
 
 export function TodayScreen({ api }: { api?: Api }) {
-  const client = useMemo(() => api ?? getApi(), [api]);
+  const client = useApi(api);
   const load = useCallback((): Promise<DailyStats> => {
     const tz = getDeviceTimeZone();
     return client.getDailyStats({ date: todayInTimeZone(tz), tz });
@@ -29,12 +30,7 @@ export function TodayScreen({ api }: { api?: Api }) {
           testID="today-scroll"
           contentContainerStyle={styles.content}
           refreshControl={
-            <RefreshControl
-              refreshing={resource.refreshing}
-              onRefresh={resource.refresh}
-              tintColor={colors.text}
-              colors={[colors.food]}
-            />
+            <ListRefreshControl refreshing={resource.refreshing} onRefresh={resource.refresh} />
           }
         >
           {resource.data ? (

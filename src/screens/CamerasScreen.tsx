@@ -1,17 +1,18 @@
-import { useCallback, useMemo } from 'react';
-import { Platform, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useCallback } from 'react';
+import { Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
-import { getApi } from '../api/client';
 import { getConfiguredApiBaseUrl, readPageOrigin } from '../config/apiBase';
 import { formatCameraKind, formatWhen } from '../api/format';
 import type { Api, Camera, HealthResponse } from '../api/types';
 import { resolveVideoUrl, VideoUrlError } from '../api/url';
 import { CameraPlayer } from '../components/CameraPlayer';
+import { ListRefreshControl } from '../components/ListRefreshControl';
+import { ResourceBody } from '../components/ResourceBody';
 import { Screen } from '../components/Screen';
 import { StatusBadge } from '../components/StatusBadge';
+import { useApi } from '../hooks/useApi';
+import { useResource } from '../hooks/useResource';
 import { colors, space } from '../theme';
-import { ResourceBody } from './ResourceBody';
-import { useResource } from './useResource';
 
 type CamerasPayload = {
   health: HealthResponse;
@@ -19,7 +20,7 @@ type CamerasPayload = {
 };
 
 export function CamerasScreen({ api }: { api?: Api }) {
-  const client = useMemo(() => api ?? getApi(), [api]);
+  const client = useApi(api);
   const load = useCallback(async (): Promise<CamerasPayload> => {
     const [health, cameras] = await Promise.all([client.getHealth(), client.getCameras()]);
     return { health, cameras };
@@ -40,12 +41,7 @@ export function CamerasScreen({ api }: { api?: Api }) {
           testID="cameras-scroll"
           contentContainerStyle={styles.content}
           refreshControl={
-            <RefreshControl
-              refreshing={resource.refreshing}
-              onRefresh={resource.refresh}
-              tintColor={colors.text}
-              colors={[colors.food]}
-            />
+            <ListRefreshControl refreshing={resource.refreshing} onRefresh={resource.refresh} />
           }
         >
           {resource.data ? (
