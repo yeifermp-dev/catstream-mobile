@@ -2,7 +2,6 @@ import { useRouter } from 'expo-router';
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
 
-import { loadStoredAccessSession } from '../api/accessStore';
 import { getApi } from '../api/client';
 import type { PushPlatform } from '../api/types';
 import { acquireDevicePushToken } from './devicePush';
@@ -43,8 +42,7 @@ export function NotificationBridge(): null {
   useEffect(() => {
     if (Platform.OS === 'web') return;
     const platform: PushPlatform = Platform.OS === 'ios' ? 'ios' : 'android';
-    void loadStoredAccessSession()
-      .then(() => readPushPreference())
+    void readPushPreference()
       .then(async (preference) => {
         if (!preference.enabled) return;
         const token = await acquireDevicePushToken();

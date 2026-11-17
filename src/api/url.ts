@@ -16,7 +16,7 @@ export interface VideoResolveOptions {
 
 export interface RequestTarget {
   url: string;
-  credentials: 'include' | 'same-origin';
+  credentials: 'omit' | 'same-origin';
 }
 
 export function buildApiUrl(baseUrl: string, path: string, query?: Query): string {
@@ -47,7 +47,7 @@ export function buildRequestTarget(
     }
     return { url: buildApiUrl('', path, query), credentials: 'same-origin' };
   }
-  return { url: buildApiUrl(root, path, query), credentials: 'include' };
+  return { url: buildApiUrl(root, path, query), credentials: 'omit' };
 }
 
 /**

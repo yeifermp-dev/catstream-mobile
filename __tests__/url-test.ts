@@ -46,7 +46,7 @@ describe('API urls', () => {
 describe('same-origin base URL', () => {
   const pageOrigin = 'https://example.com';
 
-  it('keeps JSON calls on relative paths and sends same-origin cookies', () => {
+  it('keeps JSON calls on relative paths with same-origin credentials', () => {
     expect(buildRequestTarget('', '/health', undefined, 'web')).toEqual({
       url: '/health',
       credentials: 'same-origin',
