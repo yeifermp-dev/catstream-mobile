@@ -3,8 +3,8 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { ApiError } from '../src/api/apiError';
 import { createFixtureApi, fixtureCameras } from '../src/api/fixtures';
 import type { Api, EventRecord } from '../src/api/types';
-import { EventDetailScreen } from '../src/screens/EventDetailScreen';
-import { EventsScreen } from '../src/screens/EventsScreen';
+import { EventDetailScreen } from '../src/features/events/EventDetailScreen';
+import { EventsScreen } from '../src/features/events/EventsScreen';
 
 const EVENT_ID = '11111111-2222-4333-8444-555555555555';
 const OTHER_ID = '22222222-2222-4333-8444-555555555555';

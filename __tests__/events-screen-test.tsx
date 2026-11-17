@@ -3,7 +3,7 @@ import { RefreshControl } from 'react-native';
 
 import { createFixtureApi, fixtureCameras } from '../src/api/fixtures';
 import type { Api, EventRecord } from '../src/api/types';
-import { EventsScreen } from '../src/screens/EventsScreen';
+import { EventsScreen } from '../src/features/events/EventsScreen';
 
 type RefreshControlMock = {
   latestRef?: { props: { onRefresh?: () => void } } | null;
