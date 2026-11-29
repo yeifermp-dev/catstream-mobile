@@ -8,7 +8,13 @@ export function eventDetailHref(eventId: string): string {
  * Returns '' when the value is missing or not a string.
  */
 export function eventIdFromRouteParam(value: unknown): string {
-  const raw = Array.isArray(value) ? value[0] : value;
+  const raw = firstSearchParam(value);
   if (typeof raw !== 'string' || raw.length === 0) return '';
   return raw;
+}
+
+/** First value when Expo gives a string or a string list. */
+export function firstSearchParam(value: unknown): string | undefined {
+  const raw = Array.isArray(value) ? value[0] : value;
+  return typeof raw === 'string' ? raw : undefined;
 }

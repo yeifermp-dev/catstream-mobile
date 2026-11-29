@@ -1,4 +1,4 @@
-import { configuredBaseUrl } from '../src/api/config';
+import { configuredBaseUrl } from '../src/config/apiBase';
 
 describe('configured API base URL', () => {
   it('treats an empty env value as unset even when extra still has the example origin', () => {

@@ -3,14 +3,14 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors, space } from '../theme';
 
-export function ResourceBody({
+export function ResourceBody<T>({
   data,
   error,
   loading,
   onRetry,
   children,
 }: {
-  data: unknown;
+  data: T | null;
   error: string | null;
   loading: boolean;
   onRetry: () => void;

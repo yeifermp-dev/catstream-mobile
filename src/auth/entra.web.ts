@@ -1,4 +1,4 @@
-import { missingEntraKeys, readEntraConfig, shouldUseEntra, warnIncompleteEntra } from '../api/entraConfig';
+import { missingEntraKeys, readEntraConfig, shouldUseEntra, warnIncompleteEntra } from '../config/entra';
 import {
   browserEntraAccount,
   browserEntraSignIn,

@@ -2,8 +2,9 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Screen } from '../components/Screen';
+import { errorMessage } from '../lib/errorMessage';
 import { colors, space } from '../theme';
-import { warnIncompleteEntra } from '../api/entraConfig';
+import { warnIncompleteEntra } from '../config/entra';
 import { currentEntraAccount, entraEnabled, entraMissingKeys, prepareEntra, signInWithEntra } from './entra';
 import type { EntraAccount } from './entraTypes';
 
@@ -46,7 +47,7 @@ export function EntraGate({
       .catch((error: unknown) => {
         setPhase({
           status: 'error',
-          message: error instanceof Error ? error.message : 'Sign-in could not start.',
+          message: errorMessage(error, 'Sign-in could not start.'),
         });
       });
   }, [account, prepare]);

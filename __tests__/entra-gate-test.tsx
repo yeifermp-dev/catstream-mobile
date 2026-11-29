@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
 
-import { resetEntraWarning } from '../src/api/entraConfig';
+import { resetEntraWarning } from '../src/config/entra';
 import { EntraGate } from '../src/auth/EntraGate';
 
 describe('Entra gate', () => {

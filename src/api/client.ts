@@ -3,11 +3,12 @@ import { Platform } from 'react-native';
 import { ApiError } from './apiError';
 import { getAuthHeaders } from './auth';
 import { getAccessToken, requestInteractiveSignIn } from '../auth/apiToken';
-import { fixturesEnabled, getConfiguredApiBaseUrl } from './config';
+import { fixturesEnabled, getConfiguredApiBaseUrl } from '../config/apiBase';
 import { readCorrection, readDeletedCount, readEvent, readEvents, readLabels } from './eventJson';
 import { createFixtureApi } from './fixtures';
 import { createSnapshotUrl } from './snapshotUrl';
 import type { Api, DailyQuery, EventsQuery, WebPushPublicKey } from './types';
+import { ApiPath, correctionPath, eventPath, pushTokenPath, snapshotPath } from './paths';
 import { buildRequestTarget } from './url';
 
 export { ApiError } from './apiError';
@@ -101,18 +102,18 @@ export function createHttpApi(options: HttpApiOptions = {}): Api {
   }
 
   return {
-    getHealth: () => request('/health'),
-    getCameras: () => request('/api/cameras'),
+    getHealth: () => request(ApiPath.health),
+    getCameras: () => request(ApiPath.cameras),
     getEvents: async (query?: EventsQuery) =>
       readEvents(
-        await request('/api/events', {
+        await request(ApiPath.events, {
           limit: query?.limit,
           before: query?.before,
           cameraId: query?.cameraId,
         }),
       ),
     getEvent: async (id: string) => readEvent(await request(eventPath(id))),
-    getLabels: async () => readLabels(await request('/api/labels')),
+    getLabels: async () => readLabels(await request(ApiPath.labels)),
     getEventSnapshot: async (id: string) => {
       const bytes = await requestBytes(snapshotPath(id));
       return createSnapshotUrl(bytes);
@@ -126,27 +127,26 @@ export function createHttpApi(options: HttpApiOptions = {}): Api {
       ),
     deleteEvent: (id) => request(eventPath(id), undefined, { method: 'DELETE' }),
     deleteAllEvents: async () =>
-      readDeletedCount(await request('/api/events', { confirm: 'all' }, { method: 'DELETE' })),
+      readDeletedCount(await request(ApiPath.events, { confirm: 'all' }, { method: 'DELETE' })),
     getDailyStats: (query: DailyQuery) =>
-      request('/api/stats/daily', {
+      request(ApiPath.dailyStats, {
         date: query.date,
         tz: query.tz,
       }),
-    registerPushToken: (body) => request('/api/push/tokens', undefined, { method: 'POST', body }),
-    deletePushToken: (token) =>
-      request(`/api/push/tokens/${encodeURIComponent(token)}`, undefined, { method: 'DELETE' }),
+    registerPushToken: (body) => request(ApiPath.pushTokens, undefined, { method: 'POST', body }),
+    deletePushToken: (token) => request(pushTokenPath(token), undefined, { method: 'DELETE' }),
     getWebPushPublicKey: async () => {
       try {
-        return parseWebPushPublicKey(await request<unknown>('/api/push/web/vapid-public-key'));
+        return parseWebPushPublicKey(await request<unknown>(ApiPath.webPushPublicKey));
       } catch (error) {
         if (error instanceof ApiError && error.status === 404) return { enabled: false };
         throw error;
       }
     },
     registerWebPushSubscription: (body) =>
-      request('/api/push/web/subscriptions', undefined, { method: 'POST', body }),
+      request(ApiPath.webPushSubscriptions, undefined, { method: 'POST', body }),
     deleteWebPushSubscription: (endpoint) =>
-      request('/api/push/web/subscriptions', undefined, { method: 'DELETE', body: { endpoint } }),
+      request(ApiPath.webPushSubscriptions, undefined, { method: 'DELETE', body: { endpoint } }),
   };
 }
 
@@ -160,18 +160,6 @@ export function parseWebPushPublicKey(body: unknown): WebPushPublicKey {
     return { enabled: true, publicKey: record.publicKey.trim() };
   }
   throw new Error('Web push public key is missing');
-}
-
-function eventPath(id: string): string {
-  return `/api/events/${encodeURIComponent(id)}`;
-}
-
-function correctionPath(id: string): string {
-  return `${eventPath(id)}/correction`;
-}
-
-function snapshotPath(id: string): string {
-  return `${eventPath(id)}/snapshot`;
 }
 
 export function createApi(): Api {

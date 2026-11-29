@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react-native';
 
 import { createFixtureApi } from '../src/api/fixtures';
-import { CamerasScreen } from '../src/screens/CamerasScreen';
+import { CamerasScreen } from '../src/features/cameras/CamerasScreen';
 
 jest.mock('../src/components/CameraPlayer', () => {
   const React = require('react');

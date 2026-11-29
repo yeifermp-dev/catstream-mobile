@@ -4,7 +4,7 @@ import {
   type AccountInfo,
 } from '@azure/msal-browser';
 
-import { entraAuthority, type EntraConfig } from '../api/entraConfig';
+import { entraAuthority, type EntraConfig } from '../config/entra';
 import { rememberEntraAccessToken } from '../api/auth';
 import { setAccessTokenProvider, setUnauthenticatedHandler } from './apiToken';
 import type { EntraAccount } from './entraTypes';

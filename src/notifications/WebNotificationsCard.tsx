@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { ApiError, getApi } from '../api/client';
+import { getApi } from '../api/client';
 import type { WebPushPublicKey, WebPushSubscription } from '../api/types';
 import { colors } from '../theme';
 import {
   currentWebPushEnvironment,
   disableWebPush,
   enableWebPush,
+  webPushErrorMessage,
   type WebPushBrowser,
   type WebPushEnvironment,
 } from './webPush';
@@ -54,7 +55,7 @@ export function WebNotificationsCard({
     setMessage(null);
     void pending
       .then(() => setSubscribed(true))
-      .catch((error: unknown) => setMessage(messageFrom(error)))
+      .catch((error: unknown) => setMessage(webPushErrorMessage(error)))
       .finally(() => setBusy(false));
   };
 
@@ -63,7 +64,7 @@ export function WebNotificationsCard({
     setMessage(null);
     void disableWebPush(actions)
       .then(() => setSubscribed(false))
-      .catch((error: unknown) => setMessage(messageFrom(error)))
+      .catch((error: unknown) => setMessage(webPushErrorMessage(error)))
       .finally(() => setBusy(false));
   };
 
@@ -98,12 +99,6 @@ export function WebNotificationsCard({
       {message ? <Text style={styles.error}>{message}</Text> : null}
     </View>
   );
-}
-
-function messageFrom(error: unknown): string {
-  if (error instanceof ApiError) return `Web push request failed (${error.status})`;
-  if (error instanceof Error && error.message) return error.message;
-  return 'Could not update notifications';
 }
 
 const styles = StyleSheet.create({

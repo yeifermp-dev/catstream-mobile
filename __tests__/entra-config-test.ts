@@ -6,7 +6,7 @@ import {
   resetEntraWarning,
   shouldUseEntra,
   warnIncompleteEntra,
-} from '../src/api/entraConfig';
+} from '../src/config/entra';
 
 const ready = {
   tenantId: 'tenant-placeholder',

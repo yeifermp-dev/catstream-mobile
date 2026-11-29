@@ -1,11 +1,7 @@
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 
-import { eventDetailHref, eventIdFromRouteParam } from '../../screens/eventRoutes';
-import { EventsScreen } from '../../screens/EventsScreen';
-
-function one(value: string | string[] | undefined): string | undefined {
-  return Array.isArray(value) ? value[0] : value;
-}
+import { EventsScreen } from '../../features/events/EventsScreen';
+import { eventDetailHref, eventIdFromRouteParam, firstSearchParam } from '../../features/events/eventRoutes';
 
 export default function EventsRoute() {
   const router = useRouter();
@@ -13,7 +9,7 @@ export default function EventsRoute() {
   const eventId = eventIdFromRouteParam(params.eventId);
   return (
     <EventsScreen
-      focus={{ eventId: eventId || undefined, cameraId: one(params.cameraId) }}
+      focus={{ eventId: eventId || undefined, cameraId: firstSearchParam(params.cameraId) }}
       onOpenEvent={(id) => {
         router.push(eventDetailHref(id) as Href);
       }}

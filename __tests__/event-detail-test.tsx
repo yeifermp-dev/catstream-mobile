@@ -4,9 +4,9 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react-n
 import { ApiError } from '../src/api/client';
 import { createFixtureApi, fixtureCameras } from '../src/api/fixtures';
 import type { Api, CorrectionSubmission, EventRecord } from '../src/api/types';
-import { eventDetailHref, eventIdFromRouteParam } from '../src/screens/eventRoutes';
-import { EventDetailScreen } from '../src/screens/EventDetailScreen';
-import { EventsScreen } from '../src/screens/EventsScreen';
+import { EventDetailScreen } from '../src/features/events/EventDetailScreen';
+import { eventDetailHref, eventIdFromRouteParam } from '../src/features/events/eventRoutes';
+import { EventsScreen } from '../src/features/events/EventsScreen';
 
 const SNAPSHOT_URI = 'data:image/jpeg;base64,abc';
 const EVENT_ID = '11111111-2222-4333-8444-555555555555';

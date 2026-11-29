@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
-import { EventDetailScreen } from '../../screens/EventDetailScreen';
-import { eventIdFromRouteParam } from '../../screens/eventRoutes';
+import { EventDetailScreen } from '../../features/events/EventDetailScreen';
+import { eventIdFromRouteParam } from '../../features/events/eventRoutes';
 
 export default function EventDetailRoute() {
   const router = useRouter();

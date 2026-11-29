@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react-native';
 
 import { createFixtureApi } from '../src/api/fixtures';
 import type { DailyQuery } from '../src/api/types';
-import { TodayScreen } from '../src/screens/TodayScreen';
+import { TodayScreen } from '../src/features/today/TodayScreen';
 
 describe('TodayScreen', () => {
   it('renders cat names and counts from the response', async () => {
